@@ -23,6 +23,8 @@ apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.2.apk
 
 普通布局容器不绑定点击操作；Material 3 的动作／地图入口和普通地图页操作通过按钮触发。Nuke 外层的果冻按压、MIUIX 原生点击涟漪按要求保留。
 
+作用域列表额外声明随地大小签修改版 `io.github.rd227.chaoxingsignfaker` 和原版 `org.aquamarine5.brainspark.chaoxingsignfaker`，由用户在 Xposed 管理器选择。当前运行时功能仍只安装到学习通；随地大小签的批量 Hook 尚未实现。源码入口、真实签到结果判断和后续适配方案见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
+
 下面保留上游功能说明。
 
 ---
