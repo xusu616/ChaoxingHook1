@@ -4,7 +4,7 @@
 
 迁移保留现有 Java 功能，新增 Kotlin 模块入口及回调适配层。入口在最终宿主 ClassLoader 就绪时注册 Hook；Application.attach 后保存宿主 Context。模块关闭热重载，更新后需重新启动宿主。
 
-`6.0.0-api102.3` 为预发布版本，versionCode 为 5：Release 构建、48 项单元测试通过，Release Lint 为 0 错误、44 条警告。当前设备已验证学习通九点手势自动签到、模块设置交互，以及随地大小签原版的自动取码和真实校验；修改版自动取码后的提交仍提示环境异常，批量签到和考试切屏上报拦截尚未完成验证。具体应用版本和验证范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
+`6.0.0-api102.4` 为预发布版本，versionCode 为 6：Release 构建、50 项单元测试通过，Release Lint 为 0 错误、44 条警告。新增修改版稳定取码接口与独立的数字签到码开关，保留旧版手势映射；二维码、人脸和签到码校验方法增加 DEX 观察状态。新增功能尚未完成在线活动验证，具体使用方式及校验边界见 [签到校验适配](kb/SIGN_VERIFICATION.md)。历史实测范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
 
 APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包。应用包名仍为 `com.fredoseep.chaoxinghook`；卸载上游版本前请备份所需模块配置。
 
@@ -17,8 +17,8 @@ APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包�
 Release 构建产物默认未签名。使用自己的持久签名密钥签名；本机发布密钥和密码保存在不入库的 `.signing/`，请备份该目录，后续升级必须复用同一密钥。
 
 ```powershell
-apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.3.apk app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.3.apk
+apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.4.apk app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.4.apk
 ```
 
 普通布局容器不绑定点击操作；Material 3 的动作／地图入口和普通地图页操作通过按钮触发。Nuke 外层的果冻按压、MIUIX 原生点击涟漪按要求保留。
