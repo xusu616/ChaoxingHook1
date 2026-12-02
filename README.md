@@ -4,7 +4,7 @@
 
 迁移保留现有 Java 功能，新增 Kotlin 模块入口及回调适配层。入口在最终宿主 ClassLoader 就绪时注册 Hook；Application.attach 后保存宿主 Context。模块关闭热重载，更新后需重新启动宿主。
 
-`6.0.0-api102.2` 为迁移预发布版本：构建和 16 个回调／反射回归测试通过，尚未验证学习通内的实际注入和切屏上报拦截效果。上游对学习通 7.0.3 的历史实测不代表本迁移版本已经通过同样验证。
+`6.0.0-api102.3` 为预发布版本，versionCode 为 5：Release 构建、48 项单元测试通过，Release Lint 为 0 错误、44 条警告。当前设备已验证学习通九点手势自动签到、模块设置交互，以及随地大小签原版的自动取码和真实校验；修改版自动取码后的提交仍提示环境异常，批量签到和考试切屏上报拦截尚未完成验证。具体应用版本和验证范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
 
 APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包。应用包名仍为 `com.fredoseep.chaoxinghook`；卸载上游版本前请备份所需模块配置。
 
@@ -17,13 +17,13 @@ APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包�
 Release 构建产物默认未签名。使用自己的持久签名密钥签名；本机发布密钥和密码保存在不入库的 `.signing/`，请备份该目录，后续升级必须复用同一密钥。
 
 ```powershell
-apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.2.apk app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.2.apk
+apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.3.apk app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.3.apk
 ```
 
 普通布局容器不绑定点击操作；Material 3 的动作／地图入口和普通地图页操作通过按钮触发。Nuke 外层的果冻按压、MIUIX 原生点击涟漪按要求保留。
 
-作用域列表额外声明随地大小签修改版 `io.github.rd227.chaoxingsignfaker` 和原版 `org.aquamarine5.brainspark.chaoxingsignfaker`，由用户在 Xposed 管理器选择。当前运行时功能仍只安装到学习通；随地大小签的批量 Hook 尚未实现。源码入口、真实签到结果判断和后续适配方案见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
+作用域列表额外声明随地大小签修改版 `io.github.rd227.chaoxingsignfaker` 和原版 `org.aquamarine5.brainspark.chaoxingsignfaker`，由用户在 Xposed 管理器选择。实验开关、实际验证状态和适配范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
 
 下面保留上游功能说明。
 
@@ -45,6 +45,8 @@ apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.2.apk
 请务必在合法合规的前提下使用本软件。
 
 中文文档：完整功能清单/hook 点/配置/调试说明见 `kb/` 目录（入口 `kb/README.md`，主文档 `kb/MODULE_NOTES.md`）。
+
+随地大小签实验适配：在 Xposed 作用域勾选修改版或原版，模块设置中可开启 忽略账号勾选。进入随地大小签后仍由原签到按钮触发，使用应用已保存的账号会话，不需要学习通逐个登录。手势自动取码 限定已核对的原版 1.20.1 和修改版 1.20.19 APK，真实校验通过后仍需点击签到；失败时保留手动输入。Hook 状态与日志 可切换目标应用查看匹配与触发证据。2026-12-02 实测原版自动取码和真实校验通过；修改版能取码并通过校验，但本人提交仍出现环境异常，批量签到结果尚未验证。模块更新不会更新随地大小签应用本体，修改版协议兼容问题的完整原因尚未确认。实现边界见 `kb/SIGNFAKER_ASSESSMENT.md`。
 
 
 This is a lightweight enhancement module for the Chaoxing (Xuexitong) application based on the Xposed/LSPosed framework. It is designed to provide a cleaner, more efficient learning environment by removing intrusive advertisements and optimizing the layout for productivity.
