@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -26,6 +27,7 @@ object SignFakerHook {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val initialized = AtomicBoolean()
+    private val nativeHooksInitialized = AtomicBoolean()
     private val scanning = AtomicBoolean()
     private var context: Context? = null
     private var loader: ClassLoader? = null
@@ -35,11 +37,19 @@ object SignFakerHook {
     private var lastRequest = 0L
     private var installed: Method? = null
     private var gestureHookInstalled = false
+    private var nativeCodeHookInstalled = false
     private var latestPage: SignFakerGestureAdapter.Page? = null
     @Volatile private var gestureAdapter: SignFakerGestureAdapter? = null
     @Volatile private var originalListRecipe = false
 
     fun install(packageName: String) {
+        HookRuntime.findAndHookMethod(Instrumentation::class.java, "callActivityOnCreate", Activity::class.java, Bundle::class.java,
+            object : ModernHookCallback() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val value = param.args[0] as Activity
+                    if (value.packageName == packageName) installNative(value)
+                }
+            })
         HookRuntime.findAndHookMethod(Instrumentation::class.java, "callActivityOnResume", Activity::class.java,
             object : ModernHookCallback() {
                 override fun afterHookedMethod(param: MethodHookParam) {
@@ -52,6 +62,7 @@ object SignFakerHook {
                         context = value.applicationContext
                         loader = value.javaClass.classLoader
                         HookDiagnostics.initialize(value)
+                        installNative(value)
                         scan(false)
                         main.post(poll)
                     }
@@ -63,6 +74,14 @@ object SignFakerHook {
                     if (activity.get() === param.args[0]) { activity.clear(); latestPage = null; generation++ }
                 }
             })
+    }
+
+    private fun installNative(value: Activity) {
+        if (!nativeHooksInitialized.compareAndSet(false, true)) return
+        HookDiagnostics.initialize(value)
+        try {
+            nativeCodeHookInstalled = SignFakerNativeHooks.install(value.applicationContext, checkNotNull(value.javaClass.classLoader))
+        } catch (error: Throwable) { failure("新版取码接口", error, "保留手动输入") }
     }
 
     private val poll = object : Runnable {
@@ -96,6 +115,7 @@ object SignFakerHook {
                 originalListRecipe = host.packageName == HookTarget.SignFakerOriginal.packageName &&
                     identity.split('|')[1] == ORIGINAL_APK_SHA256
                 gestureAdapter = when {
+                    nativeCodeHookInstalled -> null
                     originalListRecipe -> SignFakerGestureAdapter(classLoader, original = true)
                     host.packageName == HookTarget.SignFakerFork.packageName && identity.split('|')[1] == SignFakerGestureAdapter.APK_SHA256 -> SignFakerGestureAdapter(classLoader)
                     else -> null
@@ -124,11 +144,15 @@ object SignFakerHook {
                     })
                     gestureHookInstalled = true
                 }
-                HookDiagnostics.record("随地大小签手势取码", "代码指纹适配", if (gestureAdapter != null) "FOUND" else "UNSUPPORTED",
-                    if (gestureAdapter != null) "已核对当前 APK 的字段映射，进入手势页面后取码校验；提交仍需点击签到" else "此 APK 尚未核对手势字段，保留手动输入；批量匹配独立执行")
+                if (!nativeCodeHookInstalled) {
+                    HookDiagnostics.record("随地大小签手势取码", "代码指纹适配", if (gestureAdapter != null) "FOUND" else "UNSUPPORTED",
+                        if (gestureAdapter != null) "已核对当前 APK 的字段映射，进入手势页面后取码校验；提交仍需点击签到" else "此 APK 尚未核对手势字段，保留手动输入；批量匹配独立执行")
+                    HookDiagnostics.record("随地大小签签到码取码", "新版取码接口", "UNSUPPORTED", "此 APK 未提供新版接口，保留手动输入签到码")
+                }
                 val moduleInfo = host.packageManager.getApplicationInfo("com.fredoseep.chaoxinghook", 0)
                 System.load("${moduleInfo.sourceDir}!/lib/arm64-v8a/libdexkit.so")
                 DexKitBridge.create(host.applicationInfo.sourceDir).use { bridge ->
+                    SignVerificationDiscovery.observe(bridge, classLoader)
                     val saved = if (force) null else try { cache.load() } catch (error: Exception) {
                         failure("签名缓存", error, "缓存不可读，重新查找代码")
                         null
@@ -291,8 +315,8 @@ object SignFakerHook {
 
     private fun readSettings(host: Context): SignFakerPreferences {
         val values = requireNotNull(host.contentResolver.call(HookReportProvider.URI, "signFakerSettings", null, null))
-        require(values.get("ignoreSelection") is Boolean && values.get("fetchGesture") is Boolean)
-        return SignFakerPreferences(values.getBoolean("ignoreSelection"), values.getBoolean("fetchGesture"))
+        require(values.get("ignoreSelection") is Boolean && values.get("fetchGesture") is Boolean && values.get("fetchCode") is Boolean)
+        return SignFakerPreferences(values.getBoolean("ignoreSelection"), values.getBoolean("fetchGesture"), values.getBoolean("fetchCode"))
     }
 
     private fun failure(target: String, error: Throwable, recovery: String) {

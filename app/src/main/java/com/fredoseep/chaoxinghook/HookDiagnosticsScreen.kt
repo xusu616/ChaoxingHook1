@@ -180,7 +180,7 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                                     Text("开关来源  ${it.optString("source")}", color = colors.secondary, fontSize = 12.sp)
                                 }
                                 report?.optJSONObject("signFakerSettings")?.let {
-                                    Text("实际生效  忽略勾选 ${if (it.optBoolean("ignoreSelection")) "开启" else "关闭"}  ·  手势取码 ${if (it.optBoolean("fetchGesture")) "开启" else "关闭"}",
+                                    Text("实际生效  忽略勾选 ${if (it.optBoolean("ignoreSelection")) "开启" else "关闭"}  ·  手势取码 ${if (it.optBoolean("fetchGesture")) "开启" else "关闭"}  ·  签到码取码 ${if (it.optBoolean("fetchCode")) "开启" else "关闭"}",
                                         color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
                                 report?.let { Text("报告时间 ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.optLong("updatedAt")))}",

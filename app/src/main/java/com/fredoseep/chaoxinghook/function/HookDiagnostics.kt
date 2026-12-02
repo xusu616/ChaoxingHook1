@@ -84,7 +84,7 @@ object HookDiagnostics {
     }
 
     fun signFakerSettings(preferences: SignFakerPreferences) {
-        val value = JSONObject().put("ignoreSelection", preferences.ignoreSelection).put("fetchGesture", preferences.fetchGesture)
+        val value = JSONObject().put("ignoreSelection", preferences.ignoreSelection).put("fetchGesture", preferences.fetchGesture).put("fetchCode", preferences.fetchCode)
         if (signFakerSettings?.toString() == value.toString()) return
         signFakerSettings = value
         changed()

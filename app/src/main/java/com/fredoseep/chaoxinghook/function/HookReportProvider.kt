@@ -29,6 +29,7 @@ class HookReportProvider : ContentProvider() {
             return Bundle().apply {
                 putBoolean("ignoreSelection", preferences.ignoreSelection)
                 putBoolean("fetchGesture", preferences.fetchGesture)
+                putBoolean("fetchCode", preferences.fetchCode)
             }
         }
         if (method == "autoSignSettings" || method == "saveAutoSignSettings") {

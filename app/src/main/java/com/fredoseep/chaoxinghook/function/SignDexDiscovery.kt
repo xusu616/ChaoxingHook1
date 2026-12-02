@@ -84,11 +84,13 @@ object SignDexDiscovery {
                     if (reusable) {
                         // 核心非签到功能仍使用自己的 DexKit 匹配流程。
                         installCore(bridge(classLoader, false), classLoader)
+                        SignVerificationDiscovery.observe(bridge(classLoader, false), classLoader)
                         HookDiagnostics.scanState("复用同一 APK 的 ${saved.size} 个签到签名；保留原版网页回退", true)
                         return@execute
                     }
                 }
                 val bridge = bridge(classLoader, !installCore)
+                SignVerificationDiscovery.observe(bridge, classLoader)
                 run {
                     val found = mutableSetOf<String>()
                     val signatures = mutableListOf<CachedSignMethod>()

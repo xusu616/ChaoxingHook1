@@ -16,4 +16,14 @@ class SignFakerPreferencesCodecTest {
     @Test(expected = IllegalArgumentException::class) fun malformedValuesAreNotSilentlyEnabled() {
         SignFakerPreferencesCodec.read("${SignFakerPreferencesCodec.BATCH_KEY}: yes")
     }
+
+    @Test fun codeCanBeEnabledWithoutGestureOrBatch() {
+        assertEquals(SignFakerPreferences(fetchCode = true),
+            SignFakerPreferencesCodec.read("${SignFakerPreferencesCodec.CODE_KEY}: true"))
+    }
+
+    @Test fun allThreeOptionsRemainIndependent() {
+        val text = "${SignFakerPreferencesCodec.BATCH_KEY}: false\n${SignFakerPreferencesCodec.GESTURE_KEY}: true\n${SignFakerPreferencesCodec.CODE_KEY}: true"
+        assertEquals(SignFakerPreferences(false, true, true), SignFakerPreferencesCodec.read(text))
+    }
 }

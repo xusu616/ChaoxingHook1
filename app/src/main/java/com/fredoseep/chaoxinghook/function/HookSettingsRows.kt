@@ -154,9 +154,15 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
                 ),
                 HookSettingRow.Toggle(
                     title = "手势自动取码",
-                    summary = "进入手势页后取码并真实校验，通过后仍需点击签到；适配已核对的原版 1.20.1 和修改版 1.20.19",
+                    summary = "进入页面取码并真实校验，仍需点击签到；支持原版 1.20.1、旧修改版 1.20.19 和接入取码接口的新版修改版",
                     checked = cfg.signFakerFetchGesture,
                     onCheckedChange = { on -> update { signFakerFetchGesture = on } },
+                ),
+                HookSettingRow.Toggle(
+                    title = "签到码自动取码",
+                    summary = "支持接入取码接口的新版修改版，真实校验通过后仍需点击签到；原版保留手动输入",
+                    checked = cfg.signFakerFetchCode,
+                    onCheckedChange = { on -> update { signFakerFetchCode = on } },
                 ),
             ),
         ),
