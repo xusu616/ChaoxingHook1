@@ -1,37 +1,76 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import static com.fredoseep.chaoxinghook.function.HookConfigRepository.getSignConfig;
 
 /** 手势和签到码自动签到的页面识别、填码及脚本注入。 */
 final class AutoSignHook {
     private static final String TAG_AUTO_SIGN = "CX.AutoSign";
-    static void onPageFinished(android.webkit.WebView view) {
-        SignConfig cfg = getSignConfig();
-        if (!cfg.autoGestureSign && !cfg.autoCodeSign) return;
-        String cfgLat = cfg.modifyLocation ? cfg.latitude.replaceAll("[^0-9.\\-]", "") : "";
-        String cfgLon = cfg.modifyLocation ? cfg.longitude.replaceAll("[^0-9.\\-]", "") : "";
-        view.evaluateJavascript(buildAutoCodeSignJs(cfg.autoGestureSign, cfg.autoCodeSign, cfgLat, cfgLon),
-                result -> Log.d(TAG_AUTO_SIGN, "自动签到脚本注入结果: " + result));
+    private static final java.util.WeakHashMap<android.webkit.WebView, Boolean> attached = new java.util.WeakHashMap<>();
+
+    static void attach(android.webkit.WebView view) {
+        if (attached.containsKey(view)) return;
+        view.addJavascriptInterface(new SignPageBridge(view), "__cxSignDiagnostics");
+        attached.put(view, Boolean.TRUE);
     }
 
-    private static String buildAutoCodeSignJs(boolean gestureOn, boolean codeOn, String cfgLat, String cfgLon) {
+    static void onPageFinished(android.webkit.WebView view) {
+        onPageFinished(view, null);
+    }
+
+    static void onPageFinished(android.webkit.WebView view, java.lang.reflect.Executable callback) {
+        android.net.Uri page = android.net.Uri.parse(view.getUrl() == null ? "" : view.getUrl());
+        if (!"mobilelearn.chaoxing.com".equals(page.getHost())) return;
+        // 仅采集结构与静态脚本路径，即使自动签到关闭也能诊断入口是否变化。
+        view.evaluateJavascript("(function(){var ds=[document],blocked=0;document.querySelectorAll('iframe').forEach(function(f){try{if(f.contentDocument)ds.push(f.contentDocument);else blocked++;}catch(e){blocked++;}});var g=0,c=0,paths=[];ds.forEach(function(d){if(d.getElementById('gesturepwd'))g++;c+=d.querySelectorAll('input[codeIndex]').length;d.querySelectorAll('script[src]').forEach(function(s){try{var u=new URL(s.src,d.location.href);if(u.hostname==='mobilelearn.chaoxing.com'&&u.pathname.endsWith('.js'))paths.push(u.pathname);}catch(e){}});});return JSON.stringify({gesture:g,codeInputs:c,blockedFrames:blocked,scripts:paths});})();", result -> {
+            try {
+                String json = new org.json.JSONArray("[" + result + "]").getString(0);
+                org.json.JSONObject structure = new org.json.JSONObject(json);
+                HookDiagnostics.record("签到页面结构", page.getPath(), "FOUND", structure.toString());
+                if (callback != null && (structure.optInt("gesture") > 0 || structure.optInt("codeInputs") >= 4)) {
+                    SignDexDiscovery.confirmedPageCallback(callback);
+                }
+            } catch (org.json.JSONException error) {
+                HookDiagnostics.record("签到页面结构", page.getPath(), "FAILED", "页面结构读取失败");
+            }
+        });
+        SignConfig cfg = getSignConfig();
+        AutoSignPreferences effective = AutoSignSettingsAccess.resolve(view.getContext(), cfg.autoGestureSign, cfg.autoCodeSign);
+        if (!effective.getGesture() && !effective.getCode()) {
+            HookDiagnostics.record("自动签到", page.getPath(), "DISABLED", "学习通实际生效的手势和签到码开关均关闭");
+            return;
+        }
+        String cfgLat = cfg.modifyLocation ? cfg.latitude.replaceAll("[^0-9.\\-]", "") : "";
+        String cfgLon = cfg.modifyLocation ? cfg.longitude.replaceAll("[^0-9.\\-]", "") : "";
+        view.evaluateJavascript(buildAutoCodeSignJs(effective.getGesture(), effective.getCode(), cfgLat, cfgLon),
+                result -> {
+                    ModuleLog.d(TAG_AUTO_SIGN, "自动签到脚本注入结果: " + result);
+                    HookDiagnostics.record("自动签到脚本", page.getPath(),
+                        "\"armed\"".equals(result) || "\"pending\"".equals(result) || "\"already\"".equals(result) ? "OBSERVED" : "UNSUPPORTED",
+                        "脚本启动结果：" + result);
+                });
+    }
+
+    static String buildAutoCodeSignJs(boolean gestureOn, boolean codeOn, String cfgLat, String cfgLon) {
         return "(function(){\n"
                 + " 'use strict';\n"
                 + " if(window.__cxAutoCodeV1)return 'already';\n"
                 + " window.__cxAutoCodeV1=true;\n"
                 + " var GESTURE_ON=" + gestureOn + ",CODE_ON=" + codeOn + ";\n"
                 + " var CFG_LAT='" + cfgLat + "',CFG_LON='" + cfgLon + "';\n"
-                + " function st(o){}\n"
+                + " function st(o){if(window.__cxSignDiagnostics)window.__cxSignDiagnostics.report(String(o.step),String(o.mode||'page'));}\n"
+                + " function structure(kind,o){if(window.__cxSignDiagnostics)window.__cxSignDiagnostics.structure(kind,JSON.stringify(o));}\n"
+                + " function scriptsOf(d){return Array.from(d.querySelectorAll('script[src]')).map(function(s){try{return new URL(s.src,d.location.href).pathname;}catch(e){return '';}}).filter(function(p){return /\\.js$/.test(p);});}\n"
                 + " function aidOf(search){try{var q=new URLSearchParams(search);return q.get('activeId')||q.get('activePrimaryId')||'';}catch(e){return '';}}\n"
-                + " function docs(){var a=[document];try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){var d=f[i].contentDocument;if(d)a.push(d);}}catch(e){}return a;}\n"
+                + " function docs(){var a=[document];var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d=f[i].contentDocument;if(d)a.push(d);else st({step:'frame-blocked'});}catch(e){st({step:'frame-blocked'});}}return a;}\n"
                 + " var tries=0;\n"
                 // 位置解锁：ifopenAddress=1 的页面要等原生定位回调才继续，模拟 jsBridge 推送
                 + " function unlock(d2,aid2){\n"
                 + "  try{\n"
                 + "   var ioa=d2.getElementById('ifopenAddress');\n"
                 + "   if(!ioa||String(ioa.value||'')!=='1'){st({step:'no-loc-needed'});return;}\n"
-                + "   var x2=new XMLHttpRequest();\n"
+                + "   var locWindow=d2.defaultView;\n"
+                + "   var x2=new locWindow.XMLHttpRequest();\n"
                 + "   x2.onreadystatechange=function(){\n"
                 + "    if(x2.readyState!==4)return;\n"
                 + "    var lat='',lon='',txt='';\n"
@@ -42,7 +81,7 @@ final class AutoSignHook {
                 + "    }else st({step:'loc-api-coords',lat:lat,lon:lon});\n"
                 + "    var loc={result:1,address:txt,longitude:parseFloat(lon),latitude:parseFloat(lat)};\n"
                 + "    setTimeout(function(){\n"
-                + "     try{if(window.jsBridge&&typeof window.jsBridge.trigger==='function'){window.jsBridge.trigger('CLIENT_USER_LOCATION',loc);st({step:'loc-pushed',lat:loc.latitude,lon:loc.longitude});}else st({step:'no-jsbridge'});}catch(e){st({step:'loc-push-fail',err:String(e)});}\n"
+                + "     try{if(locWindow.jsBridge&&typeof locWindow.jsBridge.trigger==='function'){locWindow.jsBridge.trigger('CLIENT_USER_LOCATION',loc);st({step:'loc-pushed',lat:loc.latitude,lon:loc.longitude});}else st({step:'no-jsbridge'});}catch(e){st({step:'loc-push-fail',err:String(e)});}\n"
                 + "    },1200);\n"
                 + "   };\n"
                 + "   x2.open('GET','/v2/apis/active/getPPTActiveInfo?activeId='+encodeURIComponent(aid2),true);\n"
@@ -57,39 +96,48 @@ final class AutoSignHook {
                 + "   var isC=d.querySelectorAll('input[codeIndex]').length>=4;\n"
                 + "   if(!isG&&!isC)continue;\n"
                 + "   var mode=isG?'gesture':'code';\n"
+                + "   var win=d.defaultView;\n"
+                + "   var ev=[],calls=[],selectors=[],paths=[];var jqProbe=win.jQuery;var gestureEl=d.getElementById('gesturepwd');\n"
+                + "   if(jqProbe&&jqProbe._data&&gestureEl){var events=jqProbe._data(gestureEl,'events')||{};ev=Object.keys(events);Object.keys(events).forEach(function(name){events[name].forEach(function(e){var source=String(e.handler);calls=calls.concat(source.match(/[A-Za-z_$][\\w.$]*(?=\\s*\\()/g)||[]);selectors=selectors.concat(source.match(/#[A-Za-z_][\\w-]*/g)||[]);paths=paths.concat((source.match(/['\"]\\/[A-Za-z0-9_./-]+/g)||[]).map(function(p){return p.slice(1);}));});});}\n"
+                + "   structure('page',{inputs:Array.from(d.querySelectorAll('input')).map(function(e){return e.id||e.name;}),functions:Object.keys(win).filter(function(k){return /sign|gesture|code/i.test(k)&&typeof win[k]==='function';}),events:ev,calls:Array.from(new Set(calls)),selectors:Array.from(new Set(selectors)),paths:Array.from(new Set(paths)),scripts:scriptsOf(d)});\n"
+                + "   st({step:'page-found',mode:mode});\n"
                 + "   if(mode==='gesture'&&!GESTURE_ON)return 'gesture-off';\n"
                 + "   if(mode==='code'&&!CODE_ON)return 'code-off';\n"
                 + "   var oi=d.getElementById('otherId');\n"
                 + "   if(oi&&String(oi.value||'')==='0')return 'skip';\n"
-                + "   var aid=aidOf(location.search);\n"
+                + "   var aid=aidOf(win.location.search);\n"
                 + "   try{var f2=document.querySelectorAll('iframe');for(var k=0;!aid&&k<f2.length;k++)aid=aidOf(f2[k].contentWindow.location.search);}catch(e){}\n"
                 + "   var ai=d.getElementById('activeId');\n"
                 + "   if(!aid&&ai)aid=ai.value;\n"
-                + "   if(!aid)return 'no-aid';\n"
-                + "   var x=new XMLHttpRequest();\n"
+                + "   if(!aid){st({step:'no-aid',mode:mode});return 'no-aid';}\n"
+                + "   var x=new win.XMLHttpRequest();\n"
                 + "   x.onreadystatechange=function(){\n"
-                + "    if(x.readyState!==4||x.status!==200)return;\n"
+                + "    if(x.readyState!==4)return;\n"
+                + "    if(x.status!==200){st({step:'http-failed',mode:mode});return;}\n"
                 + "    var rd=new DOMParser().parseFromString(x.responseText,'text/html');\n"
                 + "    var el=rd.getElementById('code');\n"
                 + "    var code=el?String(el.getAttribute('value')||el.value||''):'';\n"
-                + "    if(!/^\\d{4,8}$/.test(code)){st({step:'bad-code'});return;}\n"
+                + "    var keys=[];try{var responseJson=JSON.parse(x.responseText);keys=Object.keys(responseJson);if(responseJson.data&&typeof responseJson.data==='object')keys=keys.concat(Object.keys(responseJson.data).map(function(k){return 'data.'+k;}));}catch(e){}\n"
+                + "    structure('response',{inputs:Array.from(rd.querySelectorAll('input')).map(function(e){return e.id||e.name;}),scripts:scriptsOf(rd),jsonKeys:keys,codeLength:code.length});\n"
+                + "    var codePattern=mode==='gesture'?/" + SignCodeRules.GESTURE_PATTERN + "/:/" + SignCodeRules.CODE_PATTERN + "/;\n"
+                + "    if(!codePattern.test(code)){st({step:'bad-code',mode:mode});return;}\n"
                 + "    st({step:'fetched',mode:mode,len:code.length});\n"
                 + "    if(mode==='gesture'){\n"
                 + "     var hidden=d.getElementById('code');\n"
-                + "     var jq=window.jQuery;\n"
+                + "     var jq=win.jQuery;\n"
                 + "     if(!jq||!jq.fn){try{var f3=document.querySelectorAll('iframe');for(var z=0;z<f3.length;z++){var w=f3[z].contentWindow;if(w.jQuery&&w.jQuery.fn){jq=w.jQuery;break;}}}catch(e){}}\n"
-                + "     if(!jq||!jq.fn)return;\n"
+                + "     if(!jq||!jq.fn){st({step:'no-jquery',mode:mode});return;}\n"
                 // 部分 gesture 模板没有 #code 隐藏域，hasPasswd 处理器自行比对/上报
                 + "     if(hidden)hidden.value=code;\n"
-                + "     st({step:'triggered'});\n"
                 + "     jq('#gesturepwd',d).trigger('hasPasswd',[code]);\n"
+                + "     st({step:'triggered',mode:mode});\n"
                 + "     unlock(d,aid);\n"
                 + "    }else{\n"
                 // 签到码长度 4-8 位可变：格数由活动配置决定（页面按 numberCount 动态补格子），码长必须与格数一致
                 + "     var by={},ins=d.querySelectorAll('input[codeIndex]');\n"
                 + "     for(var n=0;n<ins.length;n++)by[ins[n].getAttribute('codeIndex')]=ins[n];\n"
                 + "     var cnt=ins.length;\n"
-                + "     if(cnt<4||cnt>8||code.length!==cnt)return;\n"
+                + "     if(cnt<4||cnt>8||code.length!==cnt){st({step:'unsupported-code-length',mode:mode});return;}\n"
                 // 逐格填写。页面的 keydown 处理器会先清空格子，因此绝不能派发 keydown，只走 input/change；
                 // 填完再同步隐藏主输入框 #mobileInput（移动端真实输入通道）
                 + "     var i2=0;\n"
@@ -98,13 +146,13 @@ final class AutoSignHook {
                 + "       try{\n"
                 + "        var mi=d.getElementById('mobileInput');\n"
                 + "        if(mi){\n"
-                + "         try{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(mi,code);}catch(e){mi.value=code;}\n"
-                + "         mi.dispatchEvent(new Event('input',{bubbles:true}));\n"
-                + "         mi.dispatchEvent(new Event('change',{bubbles:true}));\n"
-                + "         try{if(window.jQuery&&window.jQuery.fn)window.jQuery(mi).trigger('input').trigger('propertychange');}catch(e){}\n"
+                + "         Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value').set.call(mi,code);\n"
+                + "         mi.dispatchEvent(new win.Event('input',{bubbles:true}));\n"
+                + "         mi.dispatchEvent(new win.Event('change',{bubbles:true}));\n"
+                + "         if(win.jQuery&&win.jQuery.fn)win.jQuery(mi).trigger('input').trigger('propertychange');\n"
                 + "        }\n"
                 + "       }catch(e){}\n"
-                + "       st({step:'filled'});\n"
+                + "       st({step:'filled',mode:mode});\n"
                 + "       unlock(d,aid);\n"
                 + "       return;\n"
                 + "      }\n"
@@ -112,10 +160,10 @@ final class AutoSignHook {
                 + "      if(!inp)return;\n"
                 + "      var ch=code.charAt(i2);\n"
                 + "      try{inp.focus();}catch(e){}\n"
-                + "      try{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(inp,ch);}catch(e){inp.value=ch;}\n"
-                + "      try{inp.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}\n"
-                + "      try{inp.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}\n"
-                + "      try{if(window.jQuery&&window.jQuery.fn)window.jQuery(inp).trigger('input');}catch(e){}\n"
+                + "      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value').set.call(inp,ch);\n"
+                + "      inp.dispatchEvent(new win.Event('input',{bubbles:true}));\n"
+                + "      inp.dispatchEvent(new win.Event('change',{bubbles:true}));\n"
+                + "      if(win.jQuery&&win.jQuery.fn)win.jQuery(inp).trigger('input');\n"
                 + "      i2++;\n"
                 + "      setTimeout(fillNext,250);\n"
                 + "     }\n"
@@ -127,7 +175,7 @@ final class AutoSignHook {
                 + "   return 'armed';\n"
                 + "  }\n"
                 + "  if(++tries<10){setTimeout(boot,600);return 'pending';}\n"
-                + "  return 'not-found';\n"
+                + "  st({step:'not-found'});return 'not-found';\n"
                 + " }\n"
                 + " return boot();\n"
                 + "})();\n";

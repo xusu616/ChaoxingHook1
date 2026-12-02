@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -29,7 +29,7 @@ final class LocationSignHook {
                 ((requestObj instanceof android.webkit.WebResourceRequest &&
                         "POST".equalsIgnoreCase(((android.webkit.WebResourceRequest) requestObj).getMethod())) ||
                         !url.contains("latitude=") || !url.contains("longitude="))) {
-            Log.d(TAG_POST_SIGN, "POST-SIGN legacy replay skipped (POST/body coordinates)");
+            ModuleLog.d(TAG_POST_SIGN, "POST-SIGN legacy replay skipped (POST/body coordinates)");
             return true;
         }
         if (url.contains("stuSignajax")) {
@@ -151,12 +151,12 @@ final class LocationSignHook {
                         }
 
                         jsonResp = jsonResp.replace(originalMatch, customMsg);
-                        Log.d(TAG_LOCATION_SIGN, "Chaoxing AdSkip: " + customMsg);
+                        ModuleLog.d(TAG_LOCATION_SIGN, "Chaoxing AdSkip: " + customMsg);
 
                     } else if (jsonResp.contains("success") || jsonResp.contains("成功")) {
                         historyPoints.clear();
                         calculatedTarget = null;
-                        Log.i(TAG_LOCATION_SIGN, "Chaoxing AdSkip: 定位爆破签到大成功！");
+                        ModuleLog.i(TAG_LOCATION_SIGN, "Chaoxing AdSkip: 定位爆破签到大成功！");
                     }
                 }
 

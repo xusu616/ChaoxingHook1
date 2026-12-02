@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.lang.reflect.Method;
 import java.util.List;
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
@@ -41,7 +41,7 @@ public final class HomeFeedHook {
                     } catch (Throwable ignored) {}
                 }
             }, "category-holder.o");
-        } catch (Throwable t) { Log.e(TAG_CATEGORY, "core-group-3 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_CATEGORY, "core-group-3 FAILED: ", t); }
 
         // 4. MainPageRecordAdapter.getItemCount()：主页记录列表只显示真正的记录（去掉推荐位）
         try {
@@ -57,7 +57,7 @@ public final class HomeFeedHook {
                     } catch (Throwable ignored) {}
                 }
             }, "record-adapter.getItemCount");
-        } catch (Throwable t) { Log.e(TAG_RECORD_LIST, "core-group-4 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_RECORD_LIST, "core-group-4 FAILED: ", t); }
 
         // 5. y6e.W/I(Context, int, int) -> LiveData：数据库查询分页大小 3 -> 15
         //    注意：该类在顶级混淆包（7.0.1=y6e，6.7.8=zo.b0），必须用全包搜索的结构匹配
@@ -72,7 +72,7 @@ public final class HomeFeedHook {
             // 注意：zo.b0 的 I/W 方法签名相同 ((Context,int,int)->LiveData)，必须 hook 全部匹配方法
             List<Method> methods = findMethodsBySignature(clazz, "androidx.lifecycle.LiveData",
                     "android.content.Context", "int", "int");
-            Log.d(TAG_DB_QUERY, "db-query: clazz=" + (clazz != null ? clazz.getName() : "null")
+            ModuleLog.d(TAG_DB_QUERY, "db-query: clazz=" + (clazz != null ? clazz.getName() : "null")
                     + " matchedMethods=" + methods.size());
             for (Method m : methods) {
                 hookMethodSafe(m, new ModernHookCallback() {
@@ -81,12 +81,12 @@ public final class HomeFeedHook {
                             int pageSize = (Integer) param.args[2];
                             if (pageSize == 3) {
                                 param.args[2] = 15;
-                                Log.d(TAG_DB_QUERY, "db-query." + param.method.getName() + ": pageSize 3 -> 15");
+                                ModuleLog.d(TAG_DB_QUERY, "db-query." + param.method.getName() + ": pageSize 3 -> 15");
                             }
                         }
                     }
                 }, "db-query." + m.getName());
             }
-        } catch (Throwable t) { Log.e(TAG_DB_QUERY, "core-group-5 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_DB_QUERY, "core-group-5 FAILED: ", t); }
     }
 }

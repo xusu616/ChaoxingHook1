@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <queries>
+        <package android:name="com.chaoxing.mobile" />
+    </queries>
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -14,6 +17,12 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.MyApplication">
+
+        <provider
+            android:name=".function.HookReportProvider"
+            android:authorities="com.fredoseep.chaoxinghook.diagnostics"
+            android:grantUriPermissions="true"
+            android:exported="true" />
 
         <activity
             android:name=".SettingsActivity"

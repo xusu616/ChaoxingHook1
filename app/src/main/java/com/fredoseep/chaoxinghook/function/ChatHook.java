@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.lang.reflect.Method;
 
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
@@ -38,7 +38,7 @@ public final class ChatHook {
                                         removed++;
                                     }
                                 }
-                                if (removed > 0) Log.d(TAG_CHAT_FILTER, "chat-filter: 移除 " + removed + " 个 type==20 会话");
+                                if (removed > 0) ModuleLog.d(TAG_CHAT_FILTER, "chat-filter: 移除 " + removed + " 个 type==20 会话");
                             }
                         } catch (Throwable ignored) {}
                     }
@@ -51,9 +51,9 @@ public final class ChatHook {
                     hookMethodSafe(m, filterHook, "chat-filter.intListBool");
                 }
             } else {
-                Log.e(TAG_CHAT_FILTER, "Hook[chat-filter]: manager 类未找到");
+                ModuleLog.e(TAG_CHAT_FILTER, "Hook[chat-filter]: manager 类未找到");
             }
-        } catch (Throwable t) { Log.e(TAG_CHAT_FILTER, "core-group-6 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_CHAT_FILTER, "core-group-6 FAILED: ", t); }
 
         // 7. EMCmdMessageBody.action()：环信 SDK 库类（第三方库不混淆，保持硬编码）
         try {

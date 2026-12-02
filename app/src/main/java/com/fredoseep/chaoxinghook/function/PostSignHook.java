@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,15 +59,15 @@ public final class PostSignHook {
                 view.addJavascriptInterface(bridge, "__cxPostSignV1");
                 postSignBridges.put(view, bridge);
             }
-            Log.i(TAG_POST_SIGN, "POST-SIGN bridge attached");
-        } catch (Throwable t) { Log.e(TAG_POST_SIGN, "POST-SIGN attach FAILED: ", t); }
+            ModuleLog.i(TAG_POST_SIGN, "POST-SIGN bridge attached");
+        } catch (Throwable t) { ModuleLog.e(TAG_POST_SIGN, "POST-SIGN attach FAILED: ", t); }
     }
 
     void inject(android.webkit.WebView view) {
         attach(view);
         try {
-            view.evaluateJavascript(POST_SIGN_SCRIPT, result -> Log.d(TAG_POST_SIGN, "POST-SIGN inject: " + result));
-        } catch (Throwable t) { Log.e(TAG_POST_SIGN, "POST-SIGN inject FAILED: ", t); }
+            view.evaluateJavascript(POST_SIGN_SCRIPT, result -> ModuleLog.d(TAG_POST_SIGN, "POST-SIGN inject: " + result));
+        } catch (Throwable t) { ModuleLog.e(TAG_POST_SIGN, "POST-SIGN inject FAILED: ", t); }
     }
 
     public final class PostSignBridge {
@@ -110,7 +110,7 @@ public final class PostSignHook {
                             java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8"));
                 }
                 if (!form.containsKey("latitude") || !form.containsKey("longitude")) {
-                    if (changeLocation) Log.d(TAG_POST_SIGN, "POST-SIGN coordinates absent; text changes remain independent");
+                    if (changeLocation) ModuleLog.d(TAG_POST_SIGN, "POST-SIGN coordinates absent; text changes remain independent");
                     changeLocation = false;
                 }
                 if (!changeLocation && !changeAddress && !changeName) return "{}";
@@ -120,12 +120,12 @@ public final class PostSignHook {
                             + "|" + form.getOrDefault("uid", "") + "|" + cfg.autoCalculateLocation + "|" + cfg.latitude + "|" + cfg.longitude;
                     if (!key.equals(session)) {
                         session = key; generation++; points.clear(); target = null; pending.clear();
-                        Log.d(TAG_POST_SIGN, "POST-SIGN session reset");
+                        ModuleLog.d(TAG_POST_SIGN, "POST-SIGN session reset");
                     }
                     long now = android.os.SystemClock.elapsedRealtime();
                     pending.entrySet().removeIf(e -> now - e.getValue().time > 60000);
                     if (cfg.autoCalculateLocation && pending.values().stream().anyMatch(p -> p.automatic)) {
-                        Log.d(TAG_POST_SIGN, "POST-SIGN skipped: previous automatic sample pending"); return "{}";
+                        ModuleLog.d(TAG_POST_SIGN, "POST-SIGN skipped: previous automatic sample pending"); return "{}";
                     }
                     if (cfg.autoCalculateLocation) {
                         if (target != null) { lat = target[0]; lon = target[1]; }
@@ -145,7 +145,7 @@ public final class PostSignHook {
                         if (cfg.latitude.isEmpty() || cfg.longitude.isEmpty()) return "{}";
                         lat = Double.parseDouble(cfg.latitude); lon = Double.parseDouble(cfg.longitude);
                     }
-                    if (!validCoordinates(lat, lon)) { Log.e(TAG_POST_SIGN, "POST-SIGN skipped: invalid coordinates"); return "{}"; }
+                    if (!validCoordinates(lat, lon)) { ModuleLog.e(TAG_POST_SIGN, "POST-SIGN skipped: invalid coordinates"); return "{}"; }
                 }
                 org.json.JSONObject location = null;
                 if ((changeLocation || changeAddress) && form.containsKey("locationResult") && !form.get("locationResult").isEmpty()) {
@@ -174,10 +174,10 @@ public final class PostSignHook {
                     while (pending.size() >= 16) pending.remove(pending.keySet().iterator().next());
                     pending.put(id, new PostAttempt(lat, lon, cfg.autoCalculateLocation));
                 }
-                Log.d(TAG_POST_SIGN, "POST-SIGN rewrite id=" + id + " automatic=" + cfg.autoCalculateLocation + " samples=" + points.size()
+                ModuleLog.d(TAG_POST_SIGN, "POST-SIGN rewrite id=" + id + " automatic=" + cfg.autoCalculateLocation + " samples=" + points.size()
                         + " locationResult=" + (location != null) + " address=" + changeAddress + " name=" + changeName);
                 return new org.json.JSONObject().put("id", id).put("body", updated.toString()).toString();
-            } catch (Throwable t) { Log.e(TAG_POST_SIGN, "POST-SIGN prepare FAILED", t); return "{}"; }
+            } catch (Throwable t) { ModuleLog.e(TAG_POST_SIGN, "POST-SIGN prepare FAILED", t); return "{}"; }
         }
 
         @android.webkit.JavascriptInterface
@@ -185,7 +185,7 @@ public final class PostSignHook {
             PostAttempt attempt = pending.remove(id);
             if (attempt == null || attempt.generation != generation || !attempt.automatic) return;
             if (status < 200 || status >= 300 || response == null || response.length() > 65536) {
-                Log.d(TAG_POST_SIGN, "POST-SIGN response ignored id=" + id + " status=" + status); return;
+                ModuleLog.d(TAG_POST_SIGN, "POST-SIGN response ignored id=" + id + " status=" + status); return;
             }
             try {
                 String messages = response;
@@ -209,15 +209,15 @@ public final class PostSignHook {
                             target = null; points.clear(); notifyResult("三点计算失败，已清空采样，请重试");
                         }
                     } else notifyResult("距离 " + distance + " 米，采集进度 " + points.size() + "/3，请再次点击");
-                    Log.d(TAG_POST_SIGN, "POST-SIGN distance id=" + id + " meters=" + distance + " samples=" + points.size());
+                    ModuleLog.d(TAG_POST_SIGN, "POST-SIGN distance id=" + id + " meters=" + distance + " samples=" + points.size());
                 } else {
-                    Log.d(TAG_POST_SIGN, "POST-SIGN response id=" + id + " status=" + status + " distance-not-found chars=" + response.length());
+                    ModuleLog.d(TAG_POST_SIGN, "POST-SIGN response id=" + id + " status=" + status + " distance-not-found chars=" + response.length());
                     String trimmed = response.trim();
                     if ("success".equalsIgnoreCase(trimmed) || messages.contains("签到成功")) {
                         points.clear(); target = null; notifyResult("签到成功，已清空距离采样");
                     }
                 }
-            } catch (Throwable t) { Log.e(TAG_POST_SIGN, "POST-SIGN response FAILED", t); }
+            } catch (Throwable t) { ModuleLog.e(TAG_POST_SIGN, "POST-SIGN response FAILED", t); }
         }
         private void notifyResult(String message) {
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->

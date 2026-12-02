@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,20 +57,20 @@ final class HookReflection {
             ClassDataList list = bridge.findClass(fc);
             ClassData cd = list.singleOrThrow(() -> new IllegalStateException(tag + " multiple matches"));
             Class<?> clazz = cd.getInstance(loader);
-            Log.d(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: " + clazz.getName());
+            ModuleLog.d(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: " + clazz.getName());
             return clazz;
         } catch (Throwable t) {
-            Log.e(featureLogTag(tag), "DexKit[" + tag + "] 结构匹配失败: " + t.getMessage());
+            ModuleLog.e(featureLogTag(tag), "DexKit[" + tag + "] 结构匹配失败: " + t.getMessage());
         }
         if (className != null) {
             try {
                 Class<?> clazz = HookRuntime.findClassIfExists(className, loader);
                 if (clazz != null) {
-                    Log.i(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: fallback class " + clazz.getName());
+                    ModuleLog.i(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: fallback class " + clazz.getName());
                     return clazz;
                 }
             } catch (Throwable ignored) {}
-            Log.e(featureLogTag(tag), "DexKit[" + tag + "] 回退类不存在: " + className);
+            ModuleLog.e(featureLogTag(tag), "DexKit[" + tag + "] 回退类不存在: " + className);
         }
         return null;
     }
@@ -102,14 +102,15 @@ final class HookReflection {
 
     static void hookMethodSafe(Method method, ModernHookCallback callback, String tag) {
         if (method == null) {
-            Log.e(featureLogTag(tag), "Hook[" + tag + "]: 方法未找到（类名或签名已变化）");
+            HookDiagnostics.record(tag, "类或方法签名未匹配", "UNSUPPORTED", "DEX 和原有类名回退均未取得目标方法");
+            ModuleLog.e(featureLogTag(tag), "Hook[" + tag + "]: 方法未找到（类名或签名已变化）");
             return;
         }
         try {
             HookRuntime.hookMethod(method, callback);
-            Log.i(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: hooked " + method.toGenericString());
+            ModuleLog.i(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: hooked " + method.toGenericString());
         } catch (Throwable t) {
-            Log.e(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: hook failed " + t);
+            ModuleLog.e(featureLogTag(tag), "Chaoxing DexKit[" + tag + "]: hook failed " + t);
         }
     }
 

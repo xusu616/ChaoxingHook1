@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -60,9 +60,9 @@ final class ImageSaveHook {
                                             is.close();
 
                                             // 可选：在这里可以用 Looper 抛出一个 Toast 提示下载完成
-                                            Log.i(TAG_IMAGE_SAVE, "Chaoxing [精准打击]: 图片已成功降维至本地 -> " + saveFile.getAbsolutePath());
+                                            ModuleLog.i(TAG_IMAGE_SAVE, "Chaoxing [精准打击]: 图片已成功降维至本地 -> " + saveFile.getAbsolutePath());
                                         } catch (Exception e) {
-                                            Log.e(TAG_IMAGE_SAVE, "Chaoxing Error: ", e);
+                                            ModuleLog.e(TAG_IMAGE_SAVE, "Chaoxing Error: ", e);
                                         }
                                     }).start();
                                 }

@@ -1,7 +1,7 @@
 package com.fredoseep.chaoxinghook.function;
 
 import com.fredoseep.chaoxinghook.xposed.HostContext;
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
 
@@ -27,8 +27,8 @@ public final class SettingsEntryHook {
                 }
             }).size();
             installed += count;
-            Log.i(TAG_SETTINGS, "Activity.onResume 实际 Hook 数=" + count);
-        } catch (Throwable t) { Log.e(TAG_SETTINGS, "Activity 生命周期入口安装失败", t); }
+            ModuleLog.i(TAG_SETTINGS, "Activity.onResume 实际 Hook 数=" + count);
+        } catch (Throwable t) { ModuleLog.e(TAG_SETTINGS, "Activity 生命周期入口安装失败", t); }
         try {
             int count = HookRuntime.hookAllMethods(android.widget.TextView.class, "setText", new ModernHookCallback() {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
@@ -40,8 +40,8 @@ public final class SettingsEntryHook {
                 }
             }).size();
             installed += count;
-            Log.i(TAG_SETTINGS, "TextView.setText 实际 Hook 数=" + count);
-        } catch (Throwable t) { Log.e(TAG_SETTINGS, "设置文本绑定入口安装失败", t); }
+            ModuleLog.i(TAG_SETTINGS, "TextView.setText 实际 Hook 数=" + count);
+        } catch (Throwable t) { ModuleLog.e(TAG_SETTINGS, "设置文本绑定入口安装失败", t); }
         try {
             Class<?> frag = HookRuntime.findClassIfExists("com.chaoxing.study.mine.MineFragment2", loader);
             int count = frag == null ? 0 : HookRuntime.hookAllMethods(frag, "onViewCreated", new ModernHookCallback() {
@@ -52,13 +52,13 @@ public final class SettingsEntryHook {
                 }
             }).size();
             installed += count;
-            Log.i(TAG_SETTINGS, "MineFragment2.onViewCreated 实际 Hook 数=" + count
+            ModuleLog.i(TAG_SETTINGS, "MineFragment2.onViewCreated 实际 Hook 数=" + count
                     + "（0 表示类或声明方法未匹配，使用其他入口）");
-        } catch (Throwable t) { Log.e(TAG_SETTINGS, "我的页面精准入口安装失败", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_SETTINGS, "我的页面精准入口安装失败", t); }
         if (installed == 0) throw new IllegalStateException("未安装任何设置入口 Hook");
         android.content.Context current = HostContext.getContext();
         // 已有前台页会由文本绑定/后续 onResume 覆盖，此处不使用 Application Context 打开窗口。
-        Log.i(TAG_SETTINGS, "设置入口观察已安装，总 Hook 数=" + installed
+        ModuleLog.i(TAG_SETTINGS, "设置入口观察已安装，总 Hook 数=" + installed
                 + "，等待实际控件匹配；Application=" + (current != null));
     }
 
@@ -73,7 +73,7 @@ public final class SettingsEntryHook {
             watcher = new SettingsEntryWatcher(root, source);
             settingsEntryWatchers.put(root, watcher);
             root.getViewTreeObserver().addOnGlobalLayoutListener(watcher);
-            Log.d(TAG_SETTINGS, "开始观察设置入口 source=" + source + " root=" + root.getClass().getName());
+            ModuleLog.d(TAG_SETTINGS, "开始观察设置入口 source=" + source + " root=" + root.getClass().getName());
         }
         watcher.schedule();
     }
@@ -99,10 +99,10 @@ public final class SettingsEntryHook {
                 try {
                     int matches = injectSettingsLongPressRecursive(view);
                     if (matches != lastMatches) {
-                        Log.d(TAG_SETTINGS, "设置入口扫描 source=" + source + " 可见匹配数=" + matches);
+                        ModuleLog.d(TAG_SETTINGS, "设置入口扫描 source=" + source + " 可见匹配数=" + matches);
                         lastMatches = matches;
                     }
-                } catch (Throwable t) { Log.e(TAG_SETTINGS, "扫描设置入口失败", t); }
+                } catch (Throwable t) { ModuleLog.e(TAG_SETTINGS, "扫描设置入口失败", t); }
             }, 300);
         }
     }
@@ -129,19 +129,19 @@ public final class SettingsEntryHook {
         }
         if (injectedLongPressRows.containsKey(row)) return;
         row.setOnLongClickListener(v -> {
-            Log.i(TAG_SETTINGS, "收到设置行长按 id=" + settingsViewId(v)
+            ModuleLog.i(TAG_SETTINGS, "收到设置行长按 id=" + settingsViewId(v)
                     + " context=" + v.getContext().getClass().getName());
             try {
                 EmbeddedSettings.show(v.getContext());
                 return true;
             } catch (Throwable t) {
-                Log.e(TAG_SETTINGS, "长按打开设置面板失败", t);
+                ModuleLog.e(TAG_SETTINGS, "长按打开设置面板失败", t);
                 return false;
             }
         });
         // 成功安装后才标记，失败可在后续布局中重试。
         injectedLongPressRows.put(row, Boolean.TRUE);
-        Log.i(TAG_SETTINGS, "已绑定设置行长按 id=" + settingsViewId(row)
+        ModuleLog.i(TAG_SETTINGS, "已绑定设置行长按 id=" + settingsViewId(row)
                 + " class=" + row.getClass().getName() + " clickable=" + row.isClickable()
                 + " longClickable=" + row.isLongClickable());
     }

@@ -18,6 +18,11 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ConfigManager.initialize(this)
+        // Android 11+ 的包可见性：给宿主一个窄 URI 授权，使其能解析报告 Provider。
+        grantUriPermission("com.chaoxing.mobile",
+            com.fredoseep.chaoxinghook.function.HookReportProvider.URI.buildUpon().appendPath("host").build(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        com.fredoseep.chaoxinghook.function.ModuleLog.initialize(this)
         setContent {
             SettingsRoot()
         }

@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.lang.reflect.Method;
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import org.luckypray.dexkit.DexKitBridge;
@@ -20,7 +20,7 @@ public final class AdvertisementHook {
             hookMethodSafe(m, new ModernHookCallback() {
                 @Override protected void afterHookedMethod(MethodHookParam param) { param.setResult(null); }
             }, "splash.a");
-        } catch (Throwable t) { Log.e(TAG_SPLASH, "core-group-1 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_SPLASH, "core-group-1 FAILED: ", t); }
 
         // 2. HomePageHeader.g(List) -> V：清空首页头部广告数据
         try {
@@ -32,6 +32,6 @@ public final class AdvertisementHook {
                     if (param.args.length > 0) param.args[0] = null;
                 }
             }, "home-header.g");
-        } catch (Throwable t) { Log.e(TAG_HOME_HEADER, "core-group-2 FAILED: ", t); }
+        } catch (Throwable t) { ModuleLog.e(TAG_HOME_HEADER, "core-group-2 FAILED: ", t); }
     }
 }

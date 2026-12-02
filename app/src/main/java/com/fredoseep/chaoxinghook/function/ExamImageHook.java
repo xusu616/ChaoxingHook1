@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.File;
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
@@ -42,9 +42,9 @@ public final class ExamImageHook {
                         } else {
                             param.args[0] = imagePath;
                         }
-                        Log.i(TAG_EXAM_IMAGE, "Chaoxing [绝杀]: 抓到监考截图上传！已成功替换为自定义图片 -> 拦截原图: " + path);
+                        ModuleLog.i(TAG_EXAM_IMAGE, "Chaoxing [绝杀]: 抓到监考截图上传！已成功替换为自定义图片 -> 拦截原图: " + path);
                     } else {
-                        Log.e(TAG_EXAM_IMAGE, "Chaoxing [警告]: 找不到自定义伪装图片，未执行替换！请检查路径: " + imagePath);
+                        ModuleLog.e(TAG_EXAM_IMAGE, "Chaoxing [警告]: 找不到自定义伪装图片，未执行替换！请检查路径: " + imagePath);
                     }
                 }
             };
@@ -52,7 +52,7 @@ public final class ExamImageHook {
             HookRuntime.hookAllConstructors(java.io.FileInputStream.class, fileReadHook);
 
         } catch (Throwable t) {
-            Log.e(TAG_EXAM_IMAGE, "Chaoxing Error (File Replace Hook): ", t);
+            ModuleLog.e(TAG_EXAM_IMAGE, "Chaoxing Error (File Replace Hook): ", t);
         }
     }
 
@@ -66,7 +66,7 @@ public final class ExamImageHook {
                     new ModernHookCallback() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            Log.i(TAG_EXAM_IMAGE, "Chaoxing [终极斩杀]: 成功拦截 f1.q0，ExamKeeper 截图上传已被物理蒸发！");
+                            ModuleLog.i(TAG_EXAM_IMAGE, "Chaoxing [终极斩杀]: 成功拦截 f1.q0，ExamKeeper 截图上传已被物理蒸发！");
                             Object f1Instance = param.thisObject;
                             String fakeSuccessJson = (String) HookRuntime.callMethod(f1Instance, "f0", 1, null);
                             HookRuntime.callMethod(f1Instance, "r", "CLIENT_SNAPSHOT", fakeSuccessJson);

@@ -7,6 +7,7 @@ import java.lang.reflect.Executable
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import com.fredoseep.chaoxinghook.function.HookDiagnostics
 
 /** API 102 注册入口和现有 Java 功能实际使用的反射操作。 */
 object HookRuntime {
@@ -20,7 +21,19 @@ object HookRuntime {
 
     @JvmStatic
     fun hookMethod(method: Executable, callback: ModernHookCallback): XposedInterface.HookHandle {
-        return module.hook(method).intercept { chain -> callback.intercept(chain) }
+        val feature = HookDiagnostics.feature(callback)
+        val target = HookDiagnostics.signature(method)
+        return try {
+            val handle = module.hook(method).intercept { chain ->
+                HookDiagnostics.invoked(feature, target)
+                callback.intercept(chain)
+            }
+            HookDiagnostics.record(feature, target, "INSTALLED", "")
+            handle
+        } catch (error: Throwable) {
+            HookDiagnostics.record(feature, target, "FAILED", error.javaClass.simpleName)
+            throw error
+        }
     }
 
     @JvmStatic

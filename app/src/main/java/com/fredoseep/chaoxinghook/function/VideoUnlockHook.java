@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -80,7 +80,7 @@ final class VideoUnlockHook {
 
                     htmlStr = htmlStr.replace("var forbidImgClick = \"true\";", "var forbidImgClick = \"false\";");
 
-                    Log.i(TAG_VIDEO, "Chaoxing [网课解锁]: 成功篡改最底层视频限制参数，快进、倍速均已完全自由！");
+                    ModuleLog.i(TAG_VIDEO, "Chaoxing [网课解锁]: 成功篡改最底层视频限制参数，快进、倍速均已完全自由！");
                 }
 
                 // ================= 重新打包返回 =================
@@ -105,7 +105,7 @@ final class VideoUnlockHook {
                 }
                 return true; // 结束，原请求不再发出
             } catch (Exception e) {
-                Log.e(TAG_VIDEO, "Chaoxing Error (Video Unlock): ", e);
+                ModuleLog.e(TAG_VIDEO, "Chaoxing Error (Video Unlock): ", e);
             }
         }
         return false;

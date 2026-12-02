@@ -1,7 +1,7 @@
 package com.fredoseep.chaoxinghook.function;
 
 import com.fredoseep.chaoxinghook.xposed.HostContext;
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileWriter;
@@ -66,7 +66,7 @@ final class HookConfigRepository {
             lastReadTime = System.currentTimeMillis();
             return config;
         } catch (Exception e) {
-            Log.e(TAG_CONFIG, "config-read FAILED: ", e);
+            ModuleLog.e(TAG_CONFIG, "config-read FAILED: ", e);
             return cachedConfig != null ? cachedConfig : new SignConfig();
         } finally {
             READING_CONFIG.set(false);

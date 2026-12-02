@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 
 
 public class QRTesting {
@@ -9,11 +9,11 @@ public class QRTesting {
 
 
     public static void hook(ClassLoader classLoader) {
-        Log.d(TAG, "二维码签到测试入口执行（当前无 Hook 实现）");
+        ModuleLog.d(TAG, "二维码签到测试入口执行（当前无 Hook 实现）");
         try {
 
         } catch (Exception e) {
-            Log.e(TAG, "二维码签到测试失败", e);
+            ModuleLog.e(TAG, "二维码签到测试失败", e);
         }
 
     }

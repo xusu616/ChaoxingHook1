@@ -1,23 +1,21 @@
 package com.fredoseep.chaoxinghook;
 
 import com.fredoseep.chaoxinghook.xposed.HostContext;
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 
 
-import com.fredoseep.chaoxinghook.function.AdvertisementHook;
-import com.fredoseep.chaoxinghook.function.ChatHook;
 import com.fredoseep.chaoxinghook.function.ClipboardPopKiller;
 import com.fredoseep.chaoxinghook.function.ExamImageHook;
 import com.fredoseep.chaoxinghook.function.ExamRiskHook;
-import com.fredoseep.chaoxinghook.function.HomeFeedHook;
 import com.fredoseep.chaoxinghook.function.MsgReadHook;
 import com.fredoseep.chaoxinghook.function.QRTesting;
 import com.fredoseep.chaoxinghook.function.SettingsEntryHook;
 import com.fredoseep.chaoxinghook.function.WebViewHooks;
+import com.fredoseep.chaoxinghook.function.HookDiagnostics;
+import com.fredoseep.chaoxinghook.function.SignDexDiscovery;
 
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
-import org.luckypray.dexkit.DexKitBridge;
 
 /** Xposed 入口：仅负责目标包过滤、初始化时机和功能安装。 */
 public final class MainHook {
@@ -32,52 +30,45 @@ public final class MainHook {
     private final SettingsEntryHook settingsEntryHook = new SettingsEntryHook();
 
     public void install(ClassLoader classLoader) {
-        Log.d(TAG_INIT, "=== onPackageReady enter: " + System.currentTimeMillis());
-        try {
-            System.loadLibrary("dexkit");
-            Log.i(TAG_INIT, "loadLibrary dexkit OK");
-        } catch (Throwable t) {
-            Log.e(TAG_INIT, "loadLibrary dexkit FAILED: ", t);
-        }
-
+        ModuleLog.d(TAG_INIT, "=== onPackageReady enter: " + System.currentTimeMillis());
         try{
             MsgReadHook.hook(classLoader);
         } catch (Exception e) {
-            Log.e("MsgReadHook","Error at MsgReadHook "+e.getMessage());
+            ModuleLog.e("MsgReadHook","Error at MsgReadHook "+e.getMessage());
         }
 
         try {
             ExamRiskHook.installProcessExitHook();
-            Log.i(TAG_EXAM_RISK, "installProcessExitHook OK");
+            ModuleLog.i(TAG_EXAM_RISK, "installProcessExitHook OK");
         } catch (Throwable t) {
-            Log.e(TAG_EXAM_RISK, "installProcessExitHook FAILED: ", t);
+            ModuleLog.e(TAG_EXAM_RISK, "installProcessExitHook FAILED: ", t);
         }
 
         try {
             installApplicationReadyHook();
         } catch (Throwable t) {
-            Log.e(TAG_INIT, "Application.attach observer FAILED: ", t);
+            ModuleLog.e(TAG_INIT, "Application.attach observer FAILED: ", t);
         }
         try {
             webViewHooks.install(classLoader);
-            Log.i(TAG_WEBVIEW, "installWebViewHooks OK");
+            ModuleLog.i(TAG_WEBVIEW, "installWebViewHooks OK");
         } catch (Throwable t) {
-            Log.e(TAG_WEBVIEW, "installWebViewHooks FAILED: ", t);
+            ModuleLog.e(TAG_WEBVIEW, "installWebViewHooks FAILED: ", t);
         }
         try {
             ExamImageHook.installFileReplaceHook(classLoader);
-            Log.i(TAG_EXAM_IMAGE, "installFileReplaceHook OK");
+            ModuleLog.i(TAG_EXAM_IMAGE, "installFileReplaceHook OK");
         } catch (Throwable t) {
-            Log.e(TAG_EXAM_IMAGE, "installFileReplaceHook FAILED: ", t);
+            ModuleLog.e(TAG_EXAM_IMAGE, "installFileReplaceHook FAILED: ", t);
         }
         try {
             ExamImageHook.installExamSnapshotHook(classLoader);
-            Log.i(TAG_EXAM_IMAGE, "installExamSnapshotHook OK");
+            ModuleLog.i(TAG_EXAM_IMAGE, "installExamSnapshotHook OK");
         } catch (Throwable t) {
-            Log.e(TAG_EXAM_IMAGE, "installExamSnapshotHook FAILED: ", t);
+            ModuleLog.e(TAG_EXAM_IMAGE, "installExamSnapshotHook FAILED: ", t);
         }
         QRTesting.hook(classLoader);
-        Log.d(TAG_INIT, "=== onPackageReady done; business hooks deferred");
+        ModuleLog.d(TAG_INIT, "=== onPackageReady done; business hooks deferred");
     }
 
     private void installApplicationReadyHook() {
@@ -88,42 +79,44 @@ public final class MainHook {
                         if (param.hasThrowable()) return;
                         if (param.args.length > 0 && param.args[0] instanceof android.content.Context) {
                             HostContext.attach((android.app.Application) param.thisObject);
-                            initializeApplicationHooks((android.content.Context) param.args[0]);
                         }
                     }
                 });
-        Log.i(TAG_INIT, "Application.attach observer registered");
+        // Instrumentation 是 Activity 创建的统一入口，覆盖未调用父类 onCreate 的加固实现。
+        HookRuntime.findAndHookMethod(android.app.Instrumentation.class, "callActivityOnCreate", android.app.Activity.class, android.os.Bundle.class,
+                new ModernHookCallback() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        android.app.Activity activity = (android.app.Activity) param.args[0];
+                        if (!"com.chaoxing.mobile".equals(activity.getPackageName())) return;
+                        HostContext.attach(activity.getApplication());
+                        initializeApplicationHooks(activity);
+                    }
+                });
+        ModuleLog.i(TAG_INIT, "Application.attach observer registered");
     }
 
     private void initializeApplicationHooks(android.content.Context context) {
         if (!"com.chaoxing.mobile".equals(context.getPackageName())) return;
-        ClassLoader loader = context.getClassLoader();
+        ClassLoader loader = context.getClass().getClassLoader();
         if (loader == null) {
-            Log.e(TAG_INIT, "Application.attach ready: ClassLoader unavailable");
+            ModuleLog.e(TAG_INIT, "Activity ready: ClassLoader unavailable");
             return;
         }
         if (!applicationHooksStarted.compareAndSet(false, true)) return;
-        Log.i(TAG_INIT, "[INIT-FIX-1] Application.attach ready: context=" + context.getClass().getName()
+        ModuleLog.i(TAG_INIT, "Activity ready: context=" + context.getClass().getName()
                 + " loader=" + loader);
-        try (DexKitBridge bridge = DexKitBridge.create(loader, true)) {
-            Log.i(TAG_INIT, "DexKitBridge.create OK (application loader)");
-            AdvertisementHook.install(bridge, loader);
-            HomeFeedHook.install(bridge, loader);
-            ChatHook.install(bridge, loader);
-            Log.i(TAG_INIT, "installCoreHooks completed; inspect individual Hook logs");
-        } catch (Throwable t) {
-            Log.e(TAG_INIT, "application DexKit/core initialization FAILED: ", t);
-        }
+        HookDiagnostics.initialize(context);
+        SignDexDiscovery.initialize(context, loader, webViewHooks);
         try {
             settingsEntryHook.install(loader);
-            Log.i(TAG_SETTINGS, "设置入口观察注册完成（不代表已匹配设置行）");
+            ModuleLog.i(TAG_SETTINGS, "设置入口观察注册完成（不代表已匹配设置行）");
         } catch (Throwable t) {
-            Log.e(TAG_SETTINGS, "installLongPressModuleEntry FAILED: ", t);
+            ModuleLog.e(TAG_SETTINGS, "installLongPressModuleEntry FAILED: ", t);
         }
         try {
             ClipboardPopKiller.hook(loader);
         } catch (Throwable t) {
-            Log.e(TAG_CLIPBOARD, "ClipboardPopKiller FAILED: ", t);
+            ModuleLog.e(TAG_CLIPBOARD, "ClipboardPopKiller FAILED: ", t);
         }
     }
 }

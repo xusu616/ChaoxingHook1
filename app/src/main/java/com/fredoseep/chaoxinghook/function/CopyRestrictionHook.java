@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
@@ -21,7 +21,7 @@ final class CopyRestrictionHook {
                             "utf-8",
                             new java.io.ByteArrayInputStream(emptyCss.getBytes("UTF-8"))
                     ));
-                    Log.i(TAG_COPY, "Chaoxing AdSkip: 成功拦截 notAllowCopy.css，复制限制已解除！");
+                    ModuleLog.i(TAG_COPY, "Chaoxing AdSkip: 成功拦截 notAllowCopy.css，复制限制已解除！");
                 }
             } catch (Exception e) {}
             return true;

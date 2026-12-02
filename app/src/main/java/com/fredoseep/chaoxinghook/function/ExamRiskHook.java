@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 import java.io.ByteArrayInputStream;
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
@@ -20,7 +20,7 @@ public final class ExamRiskHook {
                     status = (Integer) param.args[0];
                 }
                 param.setResult(null);
-                Log.d(TAG_EXAM_RISK, "process-exit blocked: " + param.method.getDeclaringClass().getName()
+                ModuleLog.d(TAG_EXAM_RISK, "process-exit blocked: " + param.method.getDeclaringClass().getName()
                         + "." + param.method.getName() + "(" + status + ")");
             }
         };
@@ -56,7 +56,7 @@ public final class ExamRiskHook {
                     .replaceAll("'status'\\s*:\\s*\\d+", "'status':11");
             if (!replaced.equals(jsCode)) {
                 jsCode = replaced;
-                Log.d(TAG_EXAM_RISK, "Chaoxing [防切屏]: CLIENT_WEB_LIFECYCLE status 已伪装为前台(11)");
+                ModuleLog.d(TAG_EXAM_RISK, "Chaoxing [防切屏]: CLIENT_WEB_LIFECYCLE status 已伪装为前台(11)");
             }
         }
         return jsCode;

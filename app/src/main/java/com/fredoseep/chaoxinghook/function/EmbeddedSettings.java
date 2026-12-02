@@ -44,16 +44,16 @@ public final class EmbeddedSettings {
     public static void show(Context context, Runnable onClosed) {
         Activity activity = findActivity(context);
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-            android.util.Log.e(TAG, "无法打开设置：未找到有效的前台 Activity");
+            com.fredoseep.chaoxinghook.function.ModuleLog.e(TAG, "无法打开设置：未找到有效的前台 Activity");
             Toast.makeText(context, "请在学习通前台页面打开设置", Toast.LENGTH_LONG).show();
             return;
         }
         activity.runOnUiThread(() -> {
             try {
                 new EmbeddedSettings(activity, onClosed).open();
-                android.util.Log.i(TAG, "设置面板已打开");
+                com.fredoseep.chaoxinghook.function.ModuleLog.i(TAG, "设置面板已打开");
             } catch (RuntimeException e) {
-                android.util.Log.e(TAG, "打开设置面板失败", e);
+                com.fredoseep.chaoxinghook.function.ModuleLog.e(TAG, "打开设置面板失败", e);
                 throw e;
             }
         });
@@ -96,8 +96,9 @@ public final class EmbeddedSettings {
         int pad = (int) (16 * activity.getResources().getDisplayMetrics().density);
         body.setPadding(pad, pad, pad, pad);
         TextView intro = new TextView(activity);
-        intro.setText("配置保存在当前应用中，无需 Root。宿主配置约 3 秒后生效。\n独立模块 APK 的配置需导出后在学习通内导入。\n经纬度可直接输入；图片请用下方系统选择器导入。\n" + ConfigStorage.file(activity).getPath());
+        intro.setText("手势和签到码自动签到开关与独立模块同步。其他配置保存在当前应用中，无需 Root；跨应用使用需导入。\n保存后重新进入签到页。\n经纬度可直接输入；图片请用下方系统选择器导入。\n" + ConfigStorage.file(activity).getPath());
         body.addView(intro);
+        button(body, "DEX 查找与 Hook 状态", () -> HookDiagnostics.show(activity));
         for (String key : KEYS) {
             if (key.startsWith("是否")) {
                 Switch toggle = new Switch(activity);
@@ -159,7 +160,20 @@ public final class EmbeddedSettings {
         });
         dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             if (!readable) { toast("未成功读取原配置，请重读或显式导入／重置"); return; }
-            try { ConfigStorage.write(activity, serializeFields()); toast("配置已保存"); }
+            try {
+                ConfigStorage.write(activity, serializeFields());
+                if ("com.chaoxing.mobile".equals(activity.getPackageName())) {
+                    try {
+                        AutoSignSettingsAccess.saveFromHost(activity,
+                            ((Switch) fields.get("是否开启手势自动签到")).isChecked(),
+                            ((Switch) fields.get("是否开启签到码自动签到")).isChecked());
+                    } catch (Exception failure) {
+                        toast("宿主配置已保存，但模块开关同步失败：" + failure.getClass().getSimpleName());
+                        return;
+                    }
+                }
+                toast("配置已保存");
+            }
             catch (Exception e) { error(e); }
         }));
         dialog.show();
@@ -167,6 +181,12 @@ public final class EmbeddedSettings {
     private void reload() {
         try {
             Map<String, String> values = parse(ConfigStorage.read(activity, defaults()), true);
+            if ("com.chaoxing.mobile".equals(activity.getPackageName())) {
+                AutoSignPreferences effective = AutoSignSettingsAccess.resolve(activity,
+                    Boolean.parseBoolean(values.get("是否开启手势自动签到")), Boolean.parseBoolean(values.get("是否开启签到码自动签到")));
+                values.put("是否开启手势自动签到", Boolean.toString(effective.getGesture()));
+                values.put("是否开启签到码自动签到", Boolean.toString(effective.getCode()));
+            }
             for (String key : KEYS) {
                 View field = fields.get(key);
                 if (field instanceof Switch) ((Switch) field).setChecked(Boolean.parseBoolean(values.get(key)));
@@ -271,5 +291,5 @@ public final class EmbeddedSettings {
         } finally { if (tmp.exists()) tmp.delete(); }
     }
     private void toast(String text) { Toast.makeText(activity, text, Toast.LENGTH_LONG).show(); }
-    private void error(Exception e) { android.util.Log.e(TAG, "配置操作失败", e); toast("配置操作失败：" + e.getMessage()); }
+    private void error(Exception e) { com.fredoseep.chaoxinghook.function.ModuleLog.e(TAG, "配置操作失败", e); toast("配置操作失败：" + e.getMessage()); }
 }

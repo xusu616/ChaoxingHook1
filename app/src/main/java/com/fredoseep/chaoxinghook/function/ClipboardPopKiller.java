@@ -1,6 +1,6 @@
 package com.fredoseep.chaoxinghook.function;
 
-import android.util.Log;
+import com.fredoseep.chaoxinghook.function.ModuleLog;
 
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback;
 import com.fredoseep.chaoxinghook.xposed.HookRuntime;
@@ -10,6 +10,6 @@ public class ClipboardPopKiller {
 
     public static void hook(ClassLoader loader) {
         HookRuntime.findAndHookMethod("com.chaoxing.mobile.main.clipboard.ClipboardChangeMonitor", loader, "m", "android.app.Activity", ModernHookCallback.DO_NOTHING);
-        Log.i(TAG, "剪贴板弹窗拦截已安装");
+        ModuleLog.i(TAG, "剪贴板弹窗拦截已安装");
     }
 }
