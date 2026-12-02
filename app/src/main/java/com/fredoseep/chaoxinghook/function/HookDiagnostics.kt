@@ -181,7 +181,7 @@ object HookDiagnostics {
                 "INSTALLED" -> "已挂钩，待触发"
                 "OBSERVED" -> "已实际触发"
                 "SUBMITTED" -> "已调用页面提交，待确认结果"
-                "VERIFIED" -> "真实手势校验通过，待点击签到"
+                "VERIFIED" -> "客户端真实校验通过，待点击签到"
                 "CANCELLED" -> "本次操作已取消，未提交"
                 "DISABLED" -> "自动签到开关关闭"
                 "NO_INPUT" -> "本页未检测到待签到输入"

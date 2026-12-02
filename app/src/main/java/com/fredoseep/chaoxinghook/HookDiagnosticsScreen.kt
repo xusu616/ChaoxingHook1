@@ -393,7 +393,7 @@ private fun stageLabel(row: DiagnosticRow): String = when (row.stage) {
     "OBSERVED" -> "已实际触发"
     "SUBMITTED" -> "已调用页面输入／提交，等待服务器结果"
     "DISABLED" -> "自动签到开关关闭"
-    "VERIFIED" -> "真实手势校验通过"
+    "VERIFIED" -> "客户端真实校验通过"
     "CANCELLED" -> "本次操作已取消，未提交"
     "NO_INPUT" -> "本页未检测到待签到输入"
     "UNSUPPORTED" -> if (row.feature == "签到页面识别" && row.detail.contains("输入元素")) "本页未检测到待签到输入" else "当前功能入口未适配"
