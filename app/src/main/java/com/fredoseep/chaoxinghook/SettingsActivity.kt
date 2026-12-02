@@ -1,6 +1,7 @@
 package com.fredoseep.chaoxinghook
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -19,9 +20,13 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ConfigManager.initialize(this)
         // Android 11+ 的包可见性：给宿主一个窄 URI 授权，使其能解析报告 Provider。
-        grantUriPermission("com.chaoxing.mobile",
-            com.fredoseep.chaoxinghook.function.HookReportProvider.URI.buildUpon().appendPath("host").build(),
-            Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        for (target in com.fredoseep.chaoxinghook.function.HookTarget.entries) {
+            try { packageManager.getApplicationInfo(target.packageName, 0) }
+            catch (_: PackageManager.NameNotFoundException) { continue }
+            grantUriPermission(target.packageName,
+                com.fredoseep.chaoxinghook.function.HookReportProvider.URI.buildUpon().appendPath("host").build(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         com.fredoseep.chaoxinghook.function.ModuleLog.initialize(this)
         setContent {
             SettingsRoot(startDiagnostics = intent.getBooleanExtra("diagnostics", false))

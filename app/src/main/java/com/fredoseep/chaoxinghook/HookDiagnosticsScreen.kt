@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredoseep.chaoxinghook.function.HookReportProvider
+import com.fredoseep.chaoxinghook.function.HookTarget
 import com.fredoseep.chaoxinghook.function.ModuleLogLevel
 import dev.nuke.ui.NukeButton
 import dev.nuke.ui.NukeSelectPreference
@@ -110,11 +111,16 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var requestMessage by remember { mutableStateOf<String?>(null) }
     var detailsExpanded by rememberSaveable { mutableStateOf(false) }
+    var targetIndex by rememberSaveable { mutableIntStateOf(0) }
+    val target = HookTarget.entries[targetIndex]
 
-    LaunchedEffect(refresh) {
+    LaunchedEffect(refresh, target) {
+        report = null
+        error = null
+        requestMessage = null
         while (true) {
             val result = withContext(Dispatchers.IO) {
-                runCatching { HookReportProvider.readReport(context)?.let(::JSONObject) }
+                runCatching { HookReportProvider.readReport(context, target)?.let(::JSONObject) }
             }
             report = result.getOrNull()
             error = result.exceptionOrNull()?.let { "报告读取失败：${it.javaClass.simpleName}" }
@@ -147,6 +153,10 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
             ) {
                 item(key = "host") {
                     DiagnosticsCard(style) {
+                        DiagnosticsSelectMenu(style, "选择应用", "各应用的报告独立保存", HookTarget.entries.map { it.label }, targetIndex) {
+                            targetIndex = it
+                            detailsExpanded = false
+                        }
                         Row(
                             Modifier.fillMaxWidth().diagnosticClick(style, role = Role.Button) { detailsExpanded = !detailsExpanded }
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -154,7 +164,7 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("目标应用", color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                Text("学习通", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text(target.label, color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             }
                             Icon(if (detailsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                                 contentDescription = if (detailsExpanded) "收起应用详情" else "展开应用详情", tint = colors.secondary)
@@ -163,15 +173,19 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(report?.let { "版本 ${it.optString("hostVersion")}  ·  PID ${it.optInt("pid")}" } ?: "尚未收到宿主诊断报告",
                                     color = colors.text, fontWeight = FontWeight.Medium)
-                                Text(report?.optString("scanState") ?: "启用模块后重新打开学习通", color = colors.secondary, fontSize = 13.sp)
+                                Text(report?.optString("scanState") ?: "在 Xposed 勾选 ${target.label} 后重新打开该应用", color = colors.secondary, fontSize = 13.sp)
                                 report?.optJSONObject("autoSignSettings")?.let {
                                     Text("实际生效  手势 ${if (it.optBoolean("gesture")) "开启" else "关闭"}  ·  签到码 ${if (it.optBoolean("code")) "开启" else "关闭"}",
                                         color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                     Text("开关来源  ${it.optString("source")}", color = colors.secondary, fontSize = 12.sp)
                                 }
+                                report?.optJSONObject("signFakerSettings")?.let {
+                                    Text("实际生效  忽略勾选 ${if (it.optBoolean("ignoreSelection")) "开启" else "关闭"}  ·  手势取码 ${if (it.optBoolean("fetchGesture")) "开启" else "关闭"}",
+                                        color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                }
                                 report?.let { Text("报告时间 ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.optLong("updatedAt")))}",
                                     color = colors.secondary, fontSize = 12.sp) }
-                                Text("已挂钩表示安装成功；已触发表示观察到调用。签到结果以学习通页面为准。", color = colors.secondary, fontSize = 12.sp)
+                                Text("已挂钩表示安装成功；已触发表示观察到调用。签到结果以目标应用的逐账号结果为准。", color = colors.secondary, fontSize = 12.sp)
                             }
                         }
                         error?.let { Text(it, Modifier.padding(horizontal = 16.dp), color = colors.error, fontSize = 13.sp) }
@@ -180,9 +194,12 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                             DiagnosticsButton(style, "刷新报告", Modifier.weight(1f)) { refresh++ }
                             DiagnosticsButton(style, "重新查找 DEX", Modifier.weight(1f)) {
                                 try {
-                                    context.contentResolver.call(HookReportProvider.URI, "rescan", null, null)
-                                    requestMessage = "已请求重扫，在学习通前台执行"
-                                    context.packageManager.getLaunchIntentForPackage("com.chaoxing.mobile")?.let(context::startActivity)
+                                    context.contentResolver.call(HookReportProvider.URI, "rescan", target.packageName, null)
+                                    val launch = context.packageManager.getLaunchIntentForPackage(target.packageName)
+                                    if (launch != null) {
+                                        requestMessage = "已请求重扫，在 ${target.label} 前台执行"
+                                        context.startActivity(launch)
+                                    } else requestMessage = "未安装 ${target.label}"
                                 } catch (failure: Exception) { requestMessage = "请求失败 ${failure.javaClass.simpleName}" }
                             }
                         }
@@ -202,7 +219,7 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                         color = colors.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
                 if (filtered.isEmpty()) item {
-                    Text(if (report == null) "暂无报告，打开学习通后自动更新" else "当前分类没有记录", color = colors.secondary)
+                    Text(if (report == null) "暂无报告，打开 ${target.label} 后自动更新" else "当前分类没有记录", color = colors.secondary)
                 }
                 items(filtered, key = { "${it.feature}|${it.target}" }) { row ->
                     DiagnosticsCard(style) {
@@ -276,12 +293,17 @@ private fun DiagnosticsButton(style: UiStyle, title: String, modifier: Modifier,
 
 @Composable
 private fun DiagnosticsLogMenu(style: UiStyle, level: ModuleLogLevel, onSelect: (ModuleLogLevel) -> Unit) {
-    val description = "Silent 关闭模块日志，Hook 状态继续更新"
+    DiagnosticsSelectMenu(style, "日志等级", "Silent 关闭模块日志，Hook 状态继续更新",
+        ModuleLogLevel.entries.map { it.label }, level.ordinal) { onSelect(ModuleLogLevel.entries[it]) }
+}
+
+@Composable
+private fun DiagnosticsSelectMenu(style: UiStyle, title: String, description: String, options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     when (style) {
-        UiStyle.Miuix -> WindowDropdownPreference(items = ModuleLogLevel.entries.map { it.label }, selectedIndex = level.ordinal,
-            title = "日志等级", summary = description, onSelectedIndexChange = { onSelect(ModuleLogLevel.entries[it]) })
-        UiStyle.Nuke -> NukeSelectPreference(title = "日志等级", description = description, options = ModuleLogLevel.entries,
-            selected = level, optionLabel = { it.label }, onSelected = onSelect, modifier = Modifier.fillMaxWidth())
+        UiStyle.Miuix -> WindowDropdownPreference(items = options, selectedIndex = selectedIndex,
+            title = title, summary = description, onSelectedIndexChange = onSelect)
+        UiStyle.Nuke -> NukeSelectPreference(title = title, description = description, options = options.indices.toList(),
+            selected = selectedIndex, optionLabel = { options[it] }, onSelected = onSelect, modifier = Modifier.fillMaxWidth())
         UiStyle.Material3 -> {
             var expanded by remember { mutableStateOf(false) }
             val colors = LocalDiagnosticColors.current
@@ -289,17 +311,17 @@ private fun DiagnosticsLogMenu(style: UiStyle, level: ModuleLogLevel, onSelect: 
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = true }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("日志等级", color = colors.text, fontWeight = FontWeight.SemiBold)
+                        Text(title, color = colors.text, fontWeight = FontWeight.SemiBold)
                         Text(description, color = colors.secondary, fontSize = 12.sp)
                     }
-                    Text(level.label, color = colors.accent, fontWeight = FontWeight.Medium)
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "选择日志等级", tint = colors.accent)
+                    Text(options[selectedIndex], color = colors.accent, fontWeight = FontWeight.Medium)
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "选择$title", tint = colors.accent)
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = RoundedCornerShape(20.dp)) {
-                    ModuleLogLevel.entries.forEach { option ->
-                        DropdownMenuItem(text = { Text(option.label, fontWeight = if (option == level) FontWeight.SemiBold else FontWeight.Normal) },
-                            trailingIcon = { if (option == level) Icon(Icons.Filled.Check, contentDescription = "已选中") },
-                            onClick = { expanded = false; onSelect(option) })
+                    options.forEachIndexed { index, option ->
+                        DropdownMenuItem(text = { Text(option, fontWeight = if (index == selectedIndex) FontWeight.SemiBold else FontWeight.Normal) },
+                            trailingIcon = { if (index == selectedIndex) Icon(Icons.Filled.Check, contentDescription = "已选中") },
+                            onClick = { expanded = false; onSelect(index) })
                     }
                 }
             }
@@ -371,6 +393,8 @@ private fun stageLabel(row: DiagnosticRow): String = when (row.stage) {
     "OBSERVED" -> "已实际触发"
     "SUBMITTED" -> "已调用页面输入／提交，等待服务器结果"
     "DISABLED" -> "自动签到开关关闭"
+    "VERIFIED" -> "真实手势校验通过"
+    "CANCELLED" -> "本次操作已取消，未提交"
     "NO_INPUT" -> "本页未检测到待签到输入"
     "UNSUPPORTED" -> if (row.feature == "签到页面识别" && row.detail.contains("输入元素")) "本页未检测到待签到输入" else "当前功能入口未适配"
     "FAILED" -> if (row.method) "挂钩失败" else "功能执行失败"

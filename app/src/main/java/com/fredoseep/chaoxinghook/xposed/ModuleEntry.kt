@@ -1,6 +1,8 @@
 package com.fredoseep.chaoxinghook.xposed
 
 import com.fredoseep.chaoxinghook.MainHook
+import com.fredoseep.chaoxinghook.function.HookTarget
+import com.fredoseep.chaoxinghook.function.SignFakerHook
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
@@ -14,6 +16,8 @@ class ModuleEntry : XposedModule() {
     override fun onPackageReady(param: PackageReadyParam) {
         if (param.packageName == "com.chaoxing.mobile") {
             MainHook().install(param.classLoader)
+        } else if (HookTarget.fromPackage(param.packageName)?.isSignFaker == true) {
+            SignFakerHook.install(param.packageName)
         }
     }
 }

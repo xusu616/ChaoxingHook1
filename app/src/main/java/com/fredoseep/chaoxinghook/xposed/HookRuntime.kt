@@ -19,6 +19,8 @@ object HookRuntime {
         module = value
     }
 
+    fun deoptimize(method: Executable) = module.deoptimize(method)
+
     @JvmStatic
     fun hookMethod(method: Executable, callback: ModernHookCallback): XposedInterface.HookHandle {
         val feature = HookDiagnostics.feature(callback)

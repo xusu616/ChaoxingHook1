@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <queries>
         <package android:name="com.chaoxing.mobile" />
+        <package android:name="io.github.rd227.chaoxingsignfaker" />
+        <package android:name="org.aquamarine5.brainspark.chaoxingsignfaker" />
     </queries>
     <application
         android:allowBackup="true"

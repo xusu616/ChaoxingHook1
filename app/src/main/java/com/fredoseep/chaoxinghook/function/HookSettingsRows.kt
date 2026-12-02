@@ -143,6 +143,24 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
             },
         ),
 
+        HookSettingGroup(
+            title = "随地大小签 实验功能",
+            rows = listOf(
+                HookSettingRow.Toggle(
+                    title = "忽略账号勾选",
+                    summary = "在随地大小签点击签到时，提交所有已保存的其他账号；需在 Xposed 勾选对应应用",
+                    checked = cfg.signFakerIgnoreSelection,
+                    onCheckedChange = { on -> update { signFakerIgnoreSelection = on } },
+                ),
+                HookSettingRow.Toggle(
+                    title = "手势自动取码",
+                    summary = "进入手势页后取码并真实校验，通过后仍需点击签到；适配已核对的原版 1.20.1 和修改版 1.20.19",
+                    checked = cfg.signFakerFetchGesture,
+                    onCheckedChange = { on -> update { signFakerFetchGesture = on } },
+                ),
+            ),
+        ),
+
         // ============ 信息修改 ============
         HookSettingGroup(
             title = "信息修改",
@@ -238,7 +256,7 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
             rows = listOf(
                 HookSettingRow.Action(
                     title = "Hook 状态与日志",
-                    summary = "查看学习通版本、匹配方法、挂钩结果与实际触发证据",
+                    summary = "查看目标应用版本、匹配方法、挂钩结果与实际触发证据",
                     onClick = { scaffold.openDiagnostics() },
                 ),
                 HookSettingRow.Action(

@@ -24,6 +24,8 @@ object ConfigManager {
         var autoCalculateLocation: Boolean = false,
         var autoGestureSign: Boolean = false,
         var autoCodeSign: Boolean = false,
+        var signFakerIgnoreSelection: Boolean = false,
+        var signFakerFetchGesture: Boolean = false,
         var bypassExamCheat: Boolean = true,
         var enableCopyRestriction: Boolean = true,
         var replaceExamScreenshot: Boolean = false,
@@ -65,6 +67,8 @@ object ConfigManager {
         append("是否开启经纬度爆破: ").append(config.autoCalculateLocation).append('\n')
         append("是否开启手势自动签到: ").append(config.autoGestureSign).append('\n')
         append("是否开启签到码自动签到: ").append(config.autoCodeSign).append('\n')
+        append(SignFakerPreferencesCodec.BATCH_KEY).append(": ").append(config.signFakerIgnoreSelection).append('\n')
+        append(SignFakerPreferencesCodec.GESTURE_KEY).append(": ").append(config.signFakerFetchGesture).append('\n')
         append("是否开启考试风控拦截: ").append(config.bypassExamCheat).append('\n')
         append("是否开启复制限制解除: ").append(config.enableCopyRestriction).append('\n')
         append("是否开启考试截图替换: ").append(config.replaceExamScreenshot).append('\n')
@@ -73,6 +77,9 @@ object ConfigManager {
 
     private fun parseConfig(text: String): HookConfig {
         val config = HookConfig()
+        val signFaker = SignFakerPreferencesCodec.read(text)
+        config.signFakerIgnoreSelection = signFaker.ignoreSelection
+        config.signFakerFetchGesture = signFaker.fetchGesture
         text.lineSequence().forEach { raw ->
             val l = raw.trim()
             when {
