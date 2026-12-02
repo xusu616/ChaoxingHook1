@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,7 @@ fun SettingsMiuixScreen() {
     val controller = remember { ThemeController(ColorSchemeMode.System) }
 
     MiuixTheme(controller = controller) {
+        var pendingConfirm by remember { mutableStateOf<HookSettingRow.Action?>(null) }
         Scaffold(
             topBar = {
                 TopAppBar(title = "ChaoxingHook 设置")
@@ -57,7 +61,7 @@ fun SettingsMiuixScreen() {
                     item(key = "title-${group.title}") { SmallTitle(text = group.title) }
                     item(key = "card-${group.title}") {
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                            MiuixGroupContent(group.rows, scaffold)
+                            MiuixGroupContent(group.rows, scaffold, onConfirmRequest = { pendingConfirm = it })
                         }
                     }
                 }
@@ -71,6 +75,7 @@ fun SettingsMiuixScreen() {
                 }
             }
         }
+        ResetConfirmationDialog(UiStyle.Miuix, pendingConfirm, onDismiss = { pendingConfirm = null })
     }
 }
 
@@ -108,14 +113,14 @@ private fun MiuixUiStylePicker() {
  * `AnimatedVisibility` 内多个并列组件会重叠堆叠，这是原实现的踩坑记录。
  */
 @Composable
-private fun MiuixGroupContent(rows: List<HookSettingRow>, scaffold: SettingsScaffold) {
+private fun MiuixGroupContent(rows: List<HookSettingRow>, scaffold: SettingsScaffold, onConfirmRequest: (HookSettingRow.Action) -> Unit) {
     Column {
-        rows.forEach { MiuixRow(it, scaffold) }
+        rows.forEach { MiuixRow(it, scaffold, onConfirmRequest) }
     }
 }
 
 @Composable
-private fun MiuixRow(row: HookSettingRow, scaffold: SettingsScaffold) {
+private fun MiuixRow(row: HookSettingRow, scaffold: SettingsScaffold, onConfirmRequest: (HookSettingRow.Action) -> Unit) {
     when (row) {
         is HookSettingRow.Toggle -> SwitchPreference(
             title = row.title,
@@ -127,7 +132,7 @@ private fun MiuixRow(row: HookSettingRow, scaffold: SettingsScaffold) {
         is HookSettingRow.Action -> ArrowPreference(
             title = row.title,
             summary = row.summary,
-            onClick = row.onClick,
+            onClick = { if (row.confirm != null) onConfirmRequest(row) else row.onClick() },
         )
 
         // 地图选点必须走 scaffold：启动 Activity Result 只能在 @Composable 里接线，

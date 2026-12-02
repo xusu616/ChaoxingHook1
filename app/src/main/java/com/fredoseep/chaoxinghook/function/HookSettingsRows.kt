@@ -237,6 +237,11 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
             title = "其他",
             rows = listOf(
                 HookSettingRow.Action(
+                    title = "Hook 状态与日志",
+                    summary = "查看学习通版本、匹配方法、挂钩结果与实际触发证据",
+                    onClick = { scaffold.openDiagnostics() },
+                ),
+                HookSettingRow.Action(
                     title = "本地配置与文件工具",
                     summary = "无需 Root；支持配置导入、导出与图片选择",
                     onClick = { scaffold.openFileTools() },

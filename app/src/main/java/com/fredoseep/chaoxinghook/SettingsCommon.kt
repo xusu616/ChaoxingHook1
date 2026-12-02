@@ -113,6 +113,7 @@ class SettingsScaffold internal constructor(
     val openFileTools: () -> Unit,
     /** 打开高德地图选点；返回后自动回填经纬度 */
     val launchMapPicker: () -> Unit,
+    val openDiagnostics: () -> Unit,
 )
 
 /**
@@ -123,6 +124,7 @@ class SettingsScaffold internal constructor(
 @Composable
 fun rememberSettingsScaffold(settings: HookSettingsState): SettingsScaffold {
     val context = LocalContext.current
+    val navigateDiagnostics by rememberUpdatedState(LocalOpenDiagnostics.current)
 
     // ==================== 地图选点 ====================
     val mapPickerLauncher = rememberLauncherForActivityResult(
@@ -151,6 +153,7 @@ fun rememberSettingsScaffold(settings: HookSettingsState): SettingsScaffold {
         SettingsScaffold(
             openFileTools = { currentFileTools() },
             launchMapPicker = { currentLaunchMapPicker() },
+            openDiagnostics = { navigateDiagnostics() },
         )
     }
 }

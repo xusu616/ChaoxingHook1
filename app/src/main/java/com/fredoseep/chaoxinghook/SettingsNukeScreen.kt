@@ -2,7 +2,6 @@ package com.fredoseep.chaoxinghook
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,18 +20,14 @@ import com.fredoseep.chaoxinghook.function.buildHookSettingGroups
 import dev.nuke.ui.NukeCountAndChevron
 import dev.nuke.ui.NukeDivider
 import dev.nuke.ui.NukePageScaffold
-import dev.nuke.ui.NukePopupAnimationMode
-import dev.nuke.ui.NukePopupMotionConfig
 import dev.nuke.ui.NukePreferenceRow
 import dev.nuke.ui.NukeRevealStackNavigator
 import dev.nuke.ui.NukeSelectPreference
 import dev.nuke.ui.NukeSettingGroup
-import dev.nuke.ui.NukeSimpleDialog
 import dev.nuke.ui.NukeSwitch
 import dev.nuke.ui.NukeText
 import dev.nuke.ui.NukeTextField
 import dev.nuke.ui.NukeTheme
-import dev.nuke.ui.NukeThemeConfig
 import dev.nuke.ui.rememberNukeRevealStackState
 
 /**
@@ -48,9 +43,7 @@ import dev.nuke.ui.rememberNukeRevealStackState
  * 最长的一组（签到全展开 = 2 开关 + 2 输入 + 1 选点）约 1000px，
  * 而且它内部用 `CompositingStrategy.ModulateAlpha` + `RoundedCornerShape` 正是为了规避该问题。
  *
- * ⚠️ **每个可点行都必须传 `onClick`**：[NukePreferenceRow] 内部是
- * `if (onClick == null) Modifier else nukeJellyClickable(...)`，
- * 漏传的行不会有任何按压反馈 —— 开关行最容易踩这个坑。
+ * 开关行保留原生果冻反馈，只有 Switch 接收值变更事件。
  */
 // Nuke predictivePop delegates event collection to predictiveConceal in the bundled AAR.
 // Lint cannot inspect that delegated call; this suppression applies only to this screen.
@@ -58,22 +51,7 @@ import dev.nuke.ui.rememberNukeRevealStackState
 @Composable
 fun SettingsNukeScreen() {
     val style = rememberCurrentUiStyle()
-    val darkTheme = isSystemInDarkTheme()
-    val config = remember(style, darkTheme) {
-        NukeThemeConfig(
-            darkTheme = darkTheme,
-            accent = style.accent,
-            hapticsEnabled = true,
-            // 快速轻点也要立刻给按压反馈，否则轻点会觉得"没反应"
-            immediatePressFeedback = true,
-            popupMotion = NukePopupMotionConfig(
-                animationMode = NukePopupAnimationMode.ExitAlignedToEnter,
-                // 只有 Dialog 承载才能把返回手势完整分发进浮层（预测性返回）
-                useDialogHost = true,
-                predictiveExit = true,
-            ),
-        )
-    }
+    val config = rememberNukeSettingsTheme(style)
 
     NukeTheme(config = config) {
         val settings = rememberHookSettingsState()
@@ -125,16 +103,7 @@ fun SettingsNukeScreen() {
 
         // 破坏性动作的确认框。NukeDialogSurface 自带 0.94/0.92 → 1.025/1.04 三段 keyframe
         // 入场与 180ms 退场延迟；弹窗走独立窗口，NukeTheme 由外层 CompositionLocal 供给。
-        pendingConfirm?.let { action ->
-            NukeSimpleDialog(
-                title = action.title,
-                message = action.confirm ?: action.summary,
-                onDismiss = { pendingConfirm = null },
-                confirmText = "确认重置",
-                dismissText = "取消",
-                onConfirm = { action.onClick() },
-            )
-        }
+        ResetConfirmationDialog(UiStyle.Nuke, pendingConfirm, onDismiss = { pendingConfirm = null })
     }
 }
 
@@ -228,14 +197,11 @@ private fun NukeSettingRow(
     onOpenMapPicker: (Offset) -> Unit,
 ) {
     when (row) {
-        // 开关行必须给 onClick：NukePreferenceRow 内部是
-        // `if (onClick == null) Modifier else nukeJellyClickable(...)`，
-        // 不给就整行不挂按压 —— 果冻缩放 0.92、3D 倾斜、原点跟随手指、触感全都不会发生。
-        // 点行任意位置 = 切开关，这也是该组件的标准交互区。
+        // 行点击只提供库内按压反馈，Switch 是唯一改变开关值的入口。
         is HookSettingRow.Toggle -> NukePreferenceRow(
             title = row.title,
             description = row.summary,
-            onClick = { row.onCheckedChange(!row.checked) },
+            onClick = {},
             trailing = {
                 NukeSwitch(
                     checked = row.checked,

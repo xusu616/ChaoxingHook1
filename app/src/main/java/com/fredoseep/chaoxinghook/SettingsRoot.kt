@@ -1,6 +1,15 @@
 package com.fredoseep.chaoxinghook
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+
+internal val LocalOpenDiagnostics = staticCompositionLocalOf<() -> Unit> {
+    error("诊断导航未初始化")
+}
 
 /**
  * 设置页入口 —— 按当前 UI 风格分发到三套实现之一。
@@ -15,10 +24,22 @@ import androidx.compose.runtime.Composable
  * 差别只在渲染层。风格存于 [SettingStore]，切换时由 [rememberUiStyleSwitcher] 重建 Activity。
  */
 @Composable
-fun SettingsRoot() {
-    when (rememberCurrentUiStyle()) {
-        UiStyle.Miuix -> SettingsMiuixScreen()
-        UiStyle.Nuke -> SettingsNukeScreen()
-        UiStyle.Material3 -> SettingsMaterial3Screen()
+fun SettingsRoot(startDiagnostics: Boolean = false) {
+    val nav = rememberNavController()
+    CompositionLocalProvider(LocalOpenDiagnostics provides { nav.navigate("diagnostics") { launchSingleTop = true } }) {
+        NavHost(navController = nav, startDestination = if (startDiagnostics) "diagnostics" else "settings") {
+            composable("settings") {
+                when (rememberCurrentUiStyle()) {
+                    UiStyle.Miuix -> SettingsMiuixScreen()
+                    UiStyle.Nuke -> SettingsNukeScreen()
+                    UiStyle.Material3 -> SettingsMaterial3Screen()
+                }
+            }
+            composable("diagnostics") {
+                HookDiagnosticsScreen(onBack = {
+                    if (!nav.popBackStack()) nav.navigate("settings") { popUpTo("diagnostics") { inclusive = true } }
+                })
+            }
+        }
     }
 }

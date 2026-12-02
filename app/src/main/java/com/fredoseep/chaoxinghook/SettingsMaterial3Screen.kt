@@ -30,6 +30,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,7 @@ fun SettingsMaterial3Screen() {
         val settings = rememberHookSettingsState()
         val scaffold = rememberSettingsScaffold(settings)
         val groups = settings.buildHookSettingGroups(scaffold)
+        var pendingConfirm by remember { mutableStateOf<HookSettingRow.Action?>(null) }
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -90,7 +94,7 @@ fun SettingsMaterial3Screen() {
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
                                 }
-                                M3Row(row, scaffold)
+                                M3Row(row, scaffold, onConfirmRequest = { pendingConfirm = it })
                             }
                         }
                     }
@@ -104,6 +108,7 @@ fun SettingsMaterial3Screen() {
                 }
             }
         }
+        ResetConfirmationDialog(UiStyle.Material3, pendingConfirm, onDismiss = { pendingConfirm = null })
     }
 }
 
@@ -135,7 +140,7 @@ private fun M3GroupCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun M3Row(row: HookSettingRow, scaffold: SettingsScaffold) {
+private fun M3Row(row: HookSettingRow, scaffold: SettingsScaffold, onConfirmRequest: (HookSettingRow.Action) -> Unit) {
     when (row) {
         is HookSettingRow.Toggle -> ListItem(
             headlineContent = { Text(row.title) },
@@ -153,7 +158,7 @@ private fun M3Row(row: HookSettingRow, scaffold: SettingsScaffold) {
             headlineContent = { Text(row.title) },
             supportingContent = { Text(row.summary) },
             trailingContent = {
-                TextButton(onClick = row.onClick) {
+                TextButton(onClick = { if (row.confirm != null) onConfirmRequest(row) else row.onClick() }) {
                     Text(if (row.confirm != null) "重置" else "打开")
                 }
             },

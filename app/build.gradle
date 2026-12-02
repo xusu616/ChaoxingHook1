@@ -79,6 +79,7 @@ dependencies {
     implementation libs.compose.material.icons.core
     // Nuke 的浮层/预测性返回链路直接用到；本地 AAR 不携带传递依赖，必须显式声明
     implementation libs.navigationevent.compose
+    implementation 'androidx.navigation:navigation-compose:2.9.7'
     // Nuke（dev.nuke.ui）以 libs/nuke-release.aar 本地集成。
     // 它原本走 settings.gradle 的 includeBuild('../nuke')，但那要求源码目录与仓库同级 ——
     // 别人 clone 下来无法构建。改为 AAR 后开箱即可编译。

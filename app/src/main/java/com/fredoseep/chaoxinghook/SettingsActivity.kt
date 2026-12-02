@@ -24,7 +24,7 @@ class SettingsActivity : ComponentActivity() {
             Intent.FLAG_GRANT_READ_URI_PERMISSION)
         com.fredoseep.chaoxinghook.function.ModuleLog.initialize(this)
         setContent {
-            SettingsRoot()
+            SettingsRoot(startDiagnostics = intent.getBooleanExtra("diagnostics", false))
         }
     }
 
