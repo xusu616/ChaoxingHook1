@@ -18,6 +18,7 @@ object SignDexDiscovery {
     private val worker = Executors.newSingleThreadExecutor()
     private val scanning = AtomicBoolean()
     private val hooked = mutableSetOf<String>()
+    private val inspectedNativePages = mutableSetOf<String>()
     private var loader: ClassLoader? = null
     private var webHooks: WebViewHooks? = null
     private var cache: SignDiscoveryCache? = null
@@ -43,8 +44,41 @@ object SignDexDiscovery {
         webHooks = hooks
         application = context.applicationContext
         cache = SignDiscoveryCache(context.applicationContext)
+        installNativePageObserver()
         main.post(requestObserver)
         scan(true)
+    }
+
+    private fun installNativePageObserver() {
+        HookRuntime.findAndHookMethod(android.app.Instrumentation::class.java, "callActivityOnResume", android.app.Activity::class.java,
+            object : ModernHookCallback() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    val activity = param.args[0] as android.app.Activity
+                    if (activity.packageName != "com.chaoxing.mobile") return
+                    val name = activity.javaClass.name
+                    if (name !in SignVerificationDiscovery.NATIVE_ACTIVITIES) return
+                    HookDiagnostics.record("签到原生页面", name, "OBSERVED", "最近进入过原生页面；未读取参数或识别结果，此记录不代表当前仍停留在该页")
+                    worker.execute {
+                        if (name in inspectedNativePages) return@execute
+                        try {
+                            if (SignVerificationDiscovery.inspectNativeActivity(bridge(checkNotNull(loader), true), name)) {
+                                inspectedNativePages.add(name)
+                            }
+                        } catch (error: Throwable) {
+                            HookDiagnostics.record("签到原生页面代码结构", name, "FAILED", error.javaClass.simpleName)
+                        }
+                    }
+                }
+            })
+        HookRuntime.findAndHookMethod(android.app.Activity::class.java, "setResult", Int::class.javaPrimitiveType!!, android.content.Intent::class.java,
+            object : ModernHookCallback() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val activity = param.thisObject as android.app.Activity
+                    if (activity.javaClass.name !in SignVerificationDiscovery.NATIVE_ACTIVITIES) return
+                    HookDiagnostics.record("签到原生页面返回", activity.javaClass.name, "OBSERVED",
+                        "页面返回 resultCode=${param.args[0]}；不读取 Intent 数据，此值不代表服务器签到成功")
+                }
+            })
     }
 
     @JvmStatic
@@ -57,6 +91,7 @@ object SignDexDiscovery {
         HookDiagnostics.scanState("正在搜索已加载 DEX")
         worker.execute {
             try {
+                if (!installCore) inspectedNativePages.clear()
                 val moduleInfo = checkNotNull(application).packageManager.getApplicationInfo("com.fredoseep.chaoxinghook", 0)
                 // Vector 更新后可能仍缓存旧 nativeLibrary 路径；包管理器持有当前安装的代码路径。
                 // APK 中的 so 未压缩且按页对齐，Android linker 支持直接从 APK 加载。
