@@ -24,6 +24,7 @@ public final class WebViewHooks {
                         android.webkit.WebView view = (android.webkit.WebView) webViewObj;
                         postSign.attach(view);
                         AutoSignHook.attach(view);
+                        TeacherQrDiagnostics.attach(view);
                         ImageSaveHook.attach(view);
                     }
                     Object webViewClient = param.args[0];
@@ -84,6 +85,9 @@ public final class WebViewHooks {
                         if (innerParam.args.length < 2 || !(innerParam.args[0] instanceof android.webkit.WebView)) return;
                         android.webkit.WebView wv = (android.webkit.WebView) innerParam.args[0];
                         AutoSignHook.attach(wv);
+                        if (QrDiagnosticsSettings.INSTANCE.getEnabled()) {
+                            runPageFeature(QrDiagnosticsPolicy.TEACHER_FEATURE, wv, () -> TeacherQrDiagnostics.inspect(wv));
+                        }
                         runPageFeature("自动签到", wv, () -> AutoSignHook.onPageFinished(wv, innerParam.method));
                         runPageFeature("定位签到", wv, () -> postSign.inject(wv));
                         runPageFeature("复制限制解除", wv, () -> CopyRestrictionHook.onPageFinished(wv));
@@ -111,7 +115,9 @@ public final class WebViewHooks {
             action.run();
         } catch (Throwable error) {
             HookDiagnostics.record(feature, view.getClass().getName(), "FAILED", error.getClass().getSimpleName());
-            ModuleLog.e(TAG_WEBVIEW, feature + "页面注入失败", error);
+            if (QrDiagnosticsPolicy.INSTANCE.allows(QrDiagnosticsSettings.INSTANCE.getEnabled(), feature, view.getClass().getName())) {
+                ModuleLog.e(TAG_WEBVIEW, feature + "页面注入失败", error);
+            }
         }
     }
 

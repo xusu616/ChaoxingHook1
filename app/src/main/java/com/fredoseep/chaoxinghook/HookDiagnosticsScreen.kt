@@ -183,6 +183,10 @@ fun HookDiagnosticsScreen(onBack: () -> Unit) {
                                     Text("实际生效  忽略勾选 ${if (it.optBoolean("ignoreSelection")) "开启" else "关闭"}  ·  手势取码 ${if (it.optBoolean("fetchGesture")) "开启" else "关闭"}  ·  签到码取码 ${if (it.optBoolean("fetchCode")) "开启" else "关闭"}",
                                         color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
+                                report?.optJSONObject("qrDiagnosticsSettings")?.let {
+                                    Text("二维码诊断  ${if (it.optBoolean("enabled")) "开启" else "关闭"}  ·  ${it.optString("source")}",
+                                        color = colors.secondary, fontSize = 12.sp)
+                                }
                                 report?.let { Text("报告时间 ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.optLong("updatedAt")))}",
                                     color = colors.secondary, fontSize = 12.sp) }
                                 Text("已挂钩表示安装成功；已触发表示观察到调用。签到结果以目标应用的逐账号结果为准。", color = colors.secondary, fontSize = 12.sp)

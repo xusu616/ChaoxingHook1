@@ -9,6 +9,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import android.util.AtomicFile
+import com.fredoseep.chaoxinghook.BuildConfig
 import org.json.JSONObject
 import java.io.File
 
@@ -22,14 +23,12 @@ class HookReportProvider : ContentProvider() {
         val packages = ctx.packageManager.getPackagesForUid(caller).orEmpty()
         if (method == "signFakerSettings") {
             require(packages.any { HookTarget.fromPackage(it)?.isSignFaker == true })
-            val file = ConfigStorage.file(ctx)
-            val preferences = if (file.exists() || File(file.path + ".bak").exists()) {
-                AtomicFile(file).openRead().use { SignFakerPreferencesCodec.read(ConfigStorage.readText(it)) }
-            } else SignFakerPreferences()
+            val preferences = readSignFakerPreferences(ctx)
             return Bundle().apply {
                 putBoolean("ignoreSelection", preferences.ignoreSelection)
                 putBoolean("fetchGesture", preferences.fetchGesture)
                 putBoolean("fetchCode", preferences.fetchCode)
+                putBoolean("qrDiagnostics", preferences.qrDiagnostics)
             }
         }
         if (method == "autoSignSettings" || method == "saveAutoSignSettings") {
@@ -43,9 +42,12 @@ class HookReportProvider : ContentProvider() {
                 AutoSignSettingsAccess.readLocal(ctx)?.let { putBoolean("gesture", it.gesture); putBoolean("code", it.code) }
             }
         }
-        if (method == "settings") {
+        if (method == "settings" || method == "qrDiagnosticsSettings") {
             require(caller == Process.myUid() || packages.any { HookTarget.fromPackage(it) != null })
-            return Bundle().apply { putString("level", readLevel(ctx).name) }
+            return Bundle().apply {
+                if (method == "settings") putString("level", readLevel(ctx).name)
+                else putBoolean("qrDiagnostics", readSignFakerPreferences(ctx).qrDiagnostics)
+            }
         }
         if (method == "rescan") {
             require(caller == Process.myUid())
@@ -90,7 +92,13 @@ class HookReportProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
 
     companion object {
-        val URI: Uri = Uri.parse("content://com.fredoseep.chaoxinghook.diagnostics")
+        val URI: Uri = Uri.parse("content://${BuildConfig.APPLICATION_ID}.diagnostics")
+        private fun readSignFakerPreferences(context: Context): SignFakerPreferences {
+            val file = ConfigStorage.file(context)
+            return if (file.exists() || File(file.path + ".bak").exists()) {
+                AtomicFile(file).openRead().use { SignFakerPreferencesCodec.read(ConfigStorage.readText(it)) }
+            } else SignFakerPreferences()
+        }
         fun readLevel(context: Context): ModuleLogLevel = ModuleLogLevel.fromName(
             context.getSharedPreferences("hook_diagnostics", Context.MODE_PRIVATE).getString("level", "Info") ?: "Info")
         fun saveLevel(context: Context, level: ModuleLogLevel) {

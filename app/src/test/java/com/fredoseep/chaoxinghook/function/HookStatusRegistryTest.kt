@@ -36,4 +36,22 @@ class HookStatusRegistryTest {
         registry.update("签到", "a#sign()", "INSTALLED")
         assertTrue(registry.invoked("签到", "a#sign()"))
     }
+
+    @Test
+    fun `disabling qr diagnostics removes stale evidence but preserves other methods`() {
+        val registry = HookStatusRegistry()
+        val qr = QrDiagnosticsPolicy.METHOD_FEATURE
+        registry.update(qr, "a#verify()", "INSTALLED")
+        registry.invoked(qr, "a#verify()")
+        registry.update(QrDiagnosticsPolicy.TEACHER_FEATURE, "页面脚本", "FOUND")
+        registry.update("签到原生页面返回", QrDiagnosticsPolicy.SCANNER_ACTIVITY, "OBSERVED")
+        registry.update("人脸校验方法观察", "b#face()", "INSTALLED")
+        registry.update("签到码校验方法观察", "c#code()", "INSTALLED")
+        registry.removeMatching { QrDiagnosticsPolicy.isQrEntry(it.feature, it.target) }
+        assertEquals(listOf("人脸校验方法观察", "签到码校验方法观察"), registry.snapshot().map { it.feature })
+        assertFalse(registry.invoked(qr, "a#verify()"))
+        registry.update(qr, "a#verify()", "INSTALLED")
+        assertEquals(0L, registry.snapshot().last().calls)
+        assertTrue(registry.invoked(qr, "a#verify()"))
+    }
 }

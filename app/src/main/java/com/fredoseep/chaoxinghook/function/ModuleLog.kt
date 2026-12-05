@@ -3,6 +3,7 @@ package com.fredoseep.chaoxinghook.function
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.fredoseep.chaoxinghook.BuildConfig
 import java.io.PrintWriter
 import java.io.StringWriter
 
@@ -40,7 +41,7 @@ object ModuleLog {
         val ctx = context ?: return
         nextRefresh = SystemClock.elapsedRealtime() + 3000
         try {
-            val name = if (ctx.packageName == "com.fredoseep.chaoxinghook") {
+            val name = if (ctx.packageName == BuildConfig.APPLICATION_ID) {
                 HookReportProvider.readLevel(ctx).name
             } else ctx.contentResolver.call(HookReportProvider.URI, "settings", null, null)?.getString("level")
             if (name != null) level = ModuleLogLevel.fromName(name)

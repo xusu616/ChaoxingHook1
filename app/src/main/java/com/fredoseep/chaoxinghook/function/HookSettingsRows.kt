@@ -18,6 +18,7 @@ sealed interface HookSettingRow {
         val summary: String,
         val checked: Boolean,
         val onCheckedChange: (Boolean) -> Unit,
+        val onDetailsClick: (() -> Unit)? = null,
     ) : HookSettingRow
 
     /** 一行文本输入（只在对应开关打开时出现） */
@@ -144,7 +145,7 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
         ),
 
         HookSettingGroup(
-            title = "随地大小签 实验功能",
+            title = "实验功能",
             rows = listOf(
                 HookSettingRow.Toggle(
                     title = "忽略账号勾选",
@@ -163,6 +164,13 @@ fun HookSettingsState.buildHookSettingGroups(scaffold: SettingsScaffold): List<H
                     summary = "支持接入取码接口的新版修改版，真实校验通过后仍需点击签到；原版保留手动输入",
                     checked = cfg.signFakerFetchCode,
                     onCheckedChange = { on -> update { signFakerFetchCode = on } },
+                ),
+                HookSettingRow.Toggle(
+                    title = "二维码诊断",
+                    summary = "观察学习通和随地大小签的二维码校验方法、教师二维码生成，并按日志等级打印诊断；默认关闭",
+                    checked = cfg.qrDiagnostics,
+                    onCheckedChange = { on -> update { qrDiagnostics = on } },
+                    onDetailsClick = scaffold.openQrDiagnosticsInfo,
                 ),
             ),
         ),

@@ -1,10 +1,14 @@
 package com.fredoseep.chaoxinghook
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -12,17 +16,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fredoseep.chaoxinghook.function.HookSettingRow
 import com.fredoseep.chaoxinghook.function.buildHookSettingGroups
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -122,12 +131,32 @@ private fun MiuixGroupContent(rows: List<HookSettingRow>, scaffold: SettingsScaf
 @Composable
 private fun MiuixRow(row: HookSettingRow, scaffold: SettingsScaffold, onConfirmRequest: (HookSettingRow.Action) -> Unit) {
     when (row) {
-        is HookSettingRow.Toggle -> SwitchPreference(
-            title = row.title,
-            summary = row.summary,
-            checked = row.checked,
-            onCheckedChange = row.onCheckedChange,
-        )
+        is HookSettingRow.Toggle -> {
+            if (row.onDetailsClick == null) {
+                SwitchPreference(
+                    title = row.title,
+                    summary = row.summary,
+                    checked = row.checked,
+                    onCheckedChange = row.onCheckedChange,
+                )
+            } else {
+                BasicComponent(
+                    title = row.title,
+                    summary = row.summary,
+                    onClick = row.onDetailsClick,
+                    endActions = {
+                        Image(
+                            imageVector = MiuixIcons.Basic.ArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(width = 10.dp, height = 16.dp),
+                            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantActions),
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Switch(checked = row.checked, onCheckedChange = row.onCheckedChange)
+                    },
+                )
+            }
+        }
 
         is HookSettingRow.Action -> ArrowPreference(
             title = row.title,

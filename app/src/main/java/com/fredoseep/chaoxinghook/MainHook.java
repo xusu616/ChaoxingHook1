@@ -8,7 +8,6 @@ import com.fredoseep.chaoxinghook.function.ClipboardPopKiller;
 import com.fredoseep.chaoxinghook.function.ExamImageHook;
 import com.fredoseep.chaoxinghook.function.ExamRiskHook;
 import com.fredoseep.chaoxinghook.function.MsgReadHook;
-import com.fredoseep.chaoxinghook.function.QRTesting;
 import com.fredoseep.chaoxinghook.function.SettingsEntryHook;
 import com.fredoseep.chaoxinghook.function.WebViewHooks;
 import com.fredoseep.chaoxinghook.function.HookDiagnostics;
@@ -67,7 +66,6 @@ public final class MainHook {
         } catch (Throwable t) {
             ModuleLog.e(TAG_EXAM_IMAGE, "installExamSnapshotHook FAILED: ", t);
         }
-        QRTesting.hook(classLoader);
         ModuleLog.d(TAG_INIT, "=== onPackageReady done; business hooks deferred");
     }
 

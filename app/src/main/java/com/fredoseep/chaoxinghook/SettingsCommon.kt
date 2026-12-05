@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.fredoseep.chaoxinghook.function.ConfigManager
 import com.fredoseep.chaoxinghook.function.EmbeddedSettings
@@ -114,6 +115,7 @@ class SettingsScaffold internal constructor(
     /** 打开高德地图选点；返回后自动回填经纬度 */
     val launchMapPicker: () -> Unit,
     val openDiagnostics: () -> Unit,
+    val openQrDiagnosticsInfo: () -> Unit,
 )
 
 /**
@@ -125,6 +127,11 @@ class SettingsScaffold internal constructor(
 fun rememberSettingsScaffold(settings: HookSettingsState): SettingsScaffold {
     val context = LocalContext.current
     val navigateDiagnostics by rememberUpdatedState(LocalOpenDiagnostics.current)
+    val style = rememberCurrentUiStyle()
+    var showQrDiagnosticsInfo by remember { mutableStateOf(false) }
+    if (showQrDiagnosticsInfo) {
+        QrDiagnosticsDialog(style, onDismiss = { showQrDiagnosticsInfo = false })
+    }
 
     // ==================== 地图选点 ====================
     val mapPickerLauncher = rememberLauncherForActivityResult(
@@ -154,6 +161,7 @@ fun rememberSettingsScaffold(settings: HookSettingsState): SettingsScaffold {
             openFileTools = { currentFileTools() },
             launchMapPicker = { currentLaunchMapPicker() },
             openDiagnostics = { navigateDiagnostics() },
+            openQrDiagnosticsInfo = { showQrDiagnosticsInfo = true },
         )
     }
 }

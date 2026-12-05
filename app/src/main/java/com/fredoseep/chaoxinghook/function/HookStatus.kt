@@ -32,4 +32,9 @@ class HookStatusRegistry {
 
     @Synchronized
     fun snapshot(): List<HookStatus> = entries.values.toList()
+
+    @Synchronized
+    fun removeMatching(predicate: (HookStatus) -> Boolean) {
+        entries.entries.removeAll { predicate(it.value) }
+    }
 }

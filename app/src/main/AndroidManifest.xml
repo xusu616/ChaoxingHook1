@@ -22,7 +22,7 @@
 
         <provider
             android:name=".function.HookReportProvider"
-            android:authorities="com.fredoseep.chaoxinghook.diagnostics"
+            android:authorities="${applicationId}.diagnostics"
             android:grantUriPermissions="true"
             android:exported="true" />
 

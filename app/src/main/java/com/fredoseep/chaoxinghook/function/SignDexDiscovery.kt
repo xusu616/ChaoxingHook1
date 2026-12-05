@@ -3,6 +3,7 @@ package com.fredoseep.chaoxinghook.function
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.fredoseep.chaoxinghook.BuildConfig
 import com.fredoseep.chaoxinghook.function.ModuleLog as Log
 import com.fredoseep.chaoxinghook.xposed.HookRuntime
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback
@@ -30,6 +31,16 @@ object SignDexDiscovery {
         override fun run() {
             worker.execute {
                 try {
+                    val host = checkNotNull(application)
+                    if (QrDiagnosticsSettings.refresh(host) && QrDiagnosticsSettings.enabled) {
+                        inspectedNativePages.remove(QrDiagnosticsPolicy.SCANNER_ACTIVITY)
+                        val classLoader = checkNotNull(loader)
+                        try {
+                            SignVerificationDiscovery.observe(bridge(classLoader, false), classLoader, qrOnly = true)
+                        } catch (error: Throwable) {
+                            HookDiagnostics.record(QrDiagnosticsPolicy.METHOD_FEATURE, "二维码 DEX 查找", "FAILED", error.javaClass.simpleName)
+                        }
+                    }
                     val request = application?.contentResolver?.call(HookReportProvider.URI, "scanRequest", null, null)?.getLong("request") ?: 0
                     if (request > lastRequest) { lastRequest = request; rescan() }
                 } catch (error: Exception) { Log.w("CX.SignDex", "模块重扫请求暂时不可读", error) }
@@ -56,9 +67,10 @@ object SignDexDiscovery {
                     val activity = param.args[0] as android.app.Activity
                     if (activity.packageName != "com.chaoxing.mobile") return
                     val name = activity.javaClass.name
-                    if (name !in SignVerificationDiscovery.NATIVE_ACTIVITIES) return
+                    if (!SignVerificationDiscovery.shouldObserveNativeActivity(name)) return
                     HookDiagnostics.record("签到原生页面", name, "OBSERVED", "最近进入过原生页面；未读取参数或识别结果，此记录不代表当前仍停留在该页")
                     worker.execute {
+                        if (!SignVerificationDiscovery.shouldObserveNativeActivity(name)) return@execute
                         if (name in inspectedNativePages) return@execute
                         try {
                             if (SignVerificationDiscovery.inspectNativeActivity(bridge(checkNotNull(loader), true), name)) {
@@ -74,7 +86,7 @@ object SignDexDiscovery {
             object : ModernHookCallback() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val activity = param.thisObject as android.app.Activity
-                    if (activity.javaClass.name !in SignVerificationDiscovery.NATIVE_ACTIVITIES) return
+                    if (!SignVerificationDiscovery.shouldObserveNativeActivity(activity.javaClass.name)) return
                     HookDiagnostics.record("签到原生页面返回", activity.javaClass.name, "OBSERVED",
                         "页面返回 resultCode=${param.args[0]}；不读取 Intent 数据，此值不代表服务器签到成功")
                 }
@@ -92,7 +104,7 @@ object SignDexDiscovery {
         worker.execute {
             try {
                 if (!installCore) inspectedNativePages.clear()
-                val moduleInfo = checkNotNull(application).packageManager.getApplicationInfo("com.fredoseep.chaoxinghook", 0)
+                val moduleInfo = checkNotNull(application).packageManager.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)
                 // Vector 更新后可能仍缓存旧 nativeLibrary 路径；包管理器持有当前安装的代码路径。
                 // APK 中的 so 未压缩且按页对齐，Android linker 支持直接从 APK 加载。
                 System.load("${moduleInfo.sourceDir}!/lib/arm64-v8a/libdexkit.so")

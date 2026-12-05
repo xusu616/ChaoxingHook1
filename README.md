@@ -6,7 +6,7 @@
 
 `6.0.0-api102.4` 为预发布版本，versionCode 为 6：Release 构建、50 项单元测试通过，Release Lint 为 0 错误、44 条警告。新增修改版稳定取码接口与独立的数字签到码开关，保留旧版手势映射；二维码、人脸和签到码校验方法增加 DEX 观察状态。新增功能尚未完成在线活动验证，具体使用方式及校验边界见 [签到校验适配](kb/SIGN_VERIFICATION.md)。历史实测范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
 
-APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包。应用包名仍为 `com.fredoseep.chaoxinghook`；卸载上游版本前请备份所需模块配置。
+APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包。Release 包名为 `com.fredoseep.chaoxinghook`，Debug 包名为 `com.fredoseep.chaoxinghook.debug`，两版可以并存，配置与诊断报告分别保存。Debug 版需在 Xposed 管理器中单独启用并选择作用域。
 
 构建需要 JDK 17+、Android SDK 37.0 和本机 `local.properties` 中的 `sdk.dir`。沿用原有 AGP、Kotlin 和 Gradle 版本；Gradle 9.5.0 改用官方源并校验 SHA-256。高德密钥仍由不入库的 `local.properties` 提供，缺少密钥时地图功能不可用。
 

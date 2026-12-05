@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.Toast
+import com.fredoseep.chaoxinghook.BuildConfig
 import com.fredoseep.chaoxinghook.xposed.HookRuntime
 import com.fredoseep.chaoxinghook.xposed.ModernHookCallback
 import org.luckypray.dexkit.DexKitBridge
@@ -86,9 +87,19 @@ object SignFakerHook {
 
     private val poll = object : Runnable {
         override fun run() {
-            if (activity.get() != null) worker.execute {
+            worker.execute {
                 val host = checkNotNull(context)
                 try {
+                    if (QrDiagnosticsSettings.refresh(host) && QrDiagnosticsSettings.enabled) {
+                        try {
+                            DexKitBridge.create(host.applicationInfo.sourceDir).use { bridge ->
+                                SignVerificationDiscovery.observe(bridge, checkNotNull(loader), qrOnly = true)
+                            }
+                        } catch (error: Throwable) {
+                            HookDiagnostics.record(QrDiagnosticsPolicy.METHOD_FEATURE, "二维码 DEX 查找", "FAILED", error.javaClass.simpleName)
+                        }
+                    }
+                    if (activity.get() == null) return@execute
                     val preferences = readSettings(host)
                     HookDiagnostics.signFakerSettings(preferences)
                     val request = requireNotNull(host.contentResolver.call(HookReportProvider.URI, "scanRequest", host.packageName, null)).getLong("request")
@@ -149,7 +160,7 @@ object SignFakerHook {
                         if (gestureAdapter != null) "已核对当前 APK 的字段映射，进入手势页面后取码校验；提交仍需点击签到" else "此 APK 尚未核对手势字段，保留手动输入；批量匹配独立执行")
                     HookDiagnostics.record("随地大小签签到码取码", "新版取码接口", "UNSUPPORTED", "此 APK 未提供新版接口，保留手动输入签到码")
                 }
-                val moduleInfo = host.packageManager.getApplicationInfo("com.fredoseep.chaoxinghook", 0)
+                val moduleInfo = host.packageManager.getApplicationInfo(BuildConfig.APPLICATION_ID, 0)
                 System.load("${moduleInfo.sourceDir}!/lib/arm64-v8a/libdexkit.so")
                 DexKitBridge.create(host.applicationInfo.sourceDir).use { bridge ->
                     SignVerificationDiscovery.observe(bridge, classLoader)
@@ -316,12 +327,14 @@ object SignFakerHook {
     private fun readSettings(host: Context): SignFakerPreferences {
         val values = requireNotNull(host.contentResolver.call(HookReportProvider.URI, "signFakerSettings", null, null))
         require(values.get("ignoreSelection") is Boolean && values.get("fetchGesture") is Boolean && values.get("fetchCode") is Boolean)
-        return SignFakerPreferences(values.getBoolean("ignoreSelection"), values.getBoolean("fetchGesture"), values.getBoolean("fetchCode"))
+        if (values.containsKey("qrDiagnostics")) require(values.get("qrDiagnostics") is Boolean)
+        return SignFakerPreferences(values.getBoolean("ignoreSelection"), values.getBoolean("fetchGesture"),
+            values.getBoolean("fetchCode"), values.getBoolean("qrDiagnostics", false))
     }
 
     private fun failure(target: String, error: Throwable, recovery: String) {
         // 宿主异常消息可能含 URL、账号或手势，只发布异常类型和固定恢复说明。
-        HookDiagnostics.record("随地大小签 实验适配", target, "FAILED", "${error.javaClass.simpleName}：$recovery")
+        HookDiagnostics.record("实验性适配", target, "FAILED", "${error.javaClass.simpleName}：$recovery")
     }
 
     private const val ORIGINAL_APK_SHA256 = "99f1c791e65dc89abb8c5df2579653240ed0538fce5ff5e8b4802381c70c5885"

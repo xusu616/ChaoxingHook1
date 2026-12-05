@@ -22,8 +22,12 @@ object HookRuntime {
     fun deoptimize(method: Executable) = module.deoptimize(method)
 
     @JvmStatic
-    fun hookMethod(method: Executable, callback: ModernHookCallback): XposedInterface.HookHandle {
-        val feature = HookDiagnostics.feature(callback)
+    @JvmOverloads
+    fun hookMethod(
+        method: Executable,
+        callback: ModernHookCallback,
+        feature: String = HookDiagnostics.feature(callback),
+    ): XposedInterface.HookHandle {
         val target = HookDiagnostics.signature(method)
         return try {
             val handle = module.hook(method).intercept { chain ->

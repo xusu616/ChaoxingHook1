@@ -25,12 +25,14 @@ object HookDiagnostics {
     @Volatile private var scannedAt = 0L
     @Volatile private var effectiveAutoSign: JSONObject? = null
     @Volatile private var signFakerSettings: JSONObject? = null
+    @Volatile private var qrDiagnosticsSettings: JSONObject? = null
     private val publish = Runnable { writer.execute { publishSnapshot() } }
 
     @JvmStatic
     fun initialize(value: Context) {
         context = value.applicationContext
         Log.initialize(value)
+        QrDiagnosticsSettings.refresh(value)
         changed()
     }
 
@@ -45,7 +47,7 @@ object HookDiagnostics {
             "SettingsEntryHook" -> "设置入口"
             "MainHook" -> "宿主初始化"
             "SignDexDiscovery" -> "签到 DEX 方法观察"
-            "SignFakerHook" -> "随地大小签 实验适配"
+            "SignFakerHook" -> "实验性适配"
             "SignFakerCookieSession" -> "随地大小签网页会话"
             else -> owner
         }
@@ -56,14 +58,18 @@ object HookDiagnostics {
         "${method.declaringClass.name}#${method.name}(${method.parameterTypes.joinToString { it.name }})"
 
     @JvmStatic
+    @Synchronized
     fun record(feature: String, target: String, stage: String, detail: String = "") {
+        if (!QrDiagnosticsPolicy.allows(QrDiagnosticsSettings.enabled, feature, target)) return
         registry.update(feature, target, stage, detail)
         Log.i("CX.Diagnostics", "$feature $stage $target $detail")
         changed()
     }
 
     @JvmStatic
+    @Synchronized
     fun invoked(feature: String, target: String) {
+        if (!QrDiagnosticsPolicy.allows(QrDiagnosticsSettings.enabled, feature, target)) return
         if (registry.invoked(feature, target)) {
             Log.i("CX.Diagnostics", "$feature OBSERVED $target")
             changed()
@@ -90,6 +96,19 @@ object HookDiagnostics {
         changed()
     }
 
+    fun qrDiagnosticsSettings(enabled: Boolean, source: String) {
+        val value = JSONObject().put("enabled", enabled).put("source", source)
+        if (qrDiagnosticsSettings?.toString() == value.toString()) return
+        qrDiagnosticsSettings = value
+        changed()
+    }
+
+    @Synchronized
+    fun clearQrDiagnostics() {
+        registry.removeMatching { QrDiagnosticsPolicy.isQrEntry(it.feature, it.target) }
+        changed()
+    }
+
     private fun changed() {
         main.removeCallbacks(publish)
         main.postDelayed(publish, 350)
@@ -107,7 +126,8 @@ object HookDiagnostics {
         return JSONObject().put("hostPackage", host?.packageName).put("hostVersion", version).put("pid", Process.myPid())
             .put("sessionStarted", sessionStarted).put("updatedAt", System.currentTimeMillis())
             .put("scanState", scanState).put("scannedAt", scannedAt).put("autoSignSettings", effectiveAutoSign)
-            .put("signFakerSettings", signFakerSettings).put("entries", entries).toString()
+            .put("signFakerSettings", signFakerSettings).put("qrDiagnosticsSettings", qrDiagnosticsSettings)
+            .put("entries", entries).toString()
     }
 
     private val sessionStarted = System.currentTimeMillis()
@@ -172,6 +192,9 @@ object HookDiagnostics {
         report.optJSONObject("autoSignSettings")?.let {
             append("实际生效：手势 ${if (it.optBoolean("gesture")) "开启" else "关闭"}，签到码 ${if (it.optBoolean("code")) "开启" else "关闭"}\n")
             append("来源：${it.optString("source")}\n\n")
+        }
+        report.optJSONObject("qrDiagnosticsSettings")?.let {
+            append("二维码诊断：${if (it.optBoolean("enabled")) "开启" else "关闭"} · ${it.optString("source")}\n\n")
         }
         val entries = report.optJSONArray("entries") ?: JSONArray()
         for (i in 0 until entries.length()) {

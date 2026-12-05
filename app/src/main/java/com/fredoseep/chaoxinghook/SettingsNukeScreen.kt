@@ -2,8 +2,10 @@ package com.fredoseep.chaoxinghook
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -12,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -197,16 +200,22 @@ private fun NukeSettingRow(
     onOpenMapPicker: (Offset) -> Unit,
 ) {
     when (row) {
-        // 行点击只提供库内按压反馈，Switch 是唯一改变开关值的入口。
+        // 有说明时点击行或箭头打开说明；Switch 是唯一改变开关值的入口。
         is HookSettingRow.Toggle -> NukePreferenceRow(
             title = row.title,
             description = row.summary,
-            onClick = {},
+            onClick = { row.onDetailsClick?.invoke() },
             trailing = {
-                NukeSwitch(
-                    checked = row.checked,
-                    onCheckedChange = row.onCheckedChange,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (row.onDetailsClick != null) NukeCountAndChevron(text = null)
+                    NukeSwitch(
+                        checked = row.checked,
+                        onCheckedChange = row.onCheckedChange,
+                    )
+                }
             },
         )
 
