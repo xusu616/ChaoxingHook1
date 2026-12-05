@@ -4,9 +4,9 @@
 
 迁移保留现有 Java 功能，新增 Kotlin 模块入口及回调适配层。入口在最终宿主 ClassLoader 就绪时注册 Hook；Application.attach 后保存宿主 Context。模块关闭热重载，更新后需重新启动宿主。
 
-`6.0.0-api102.4` 为预发布版本，versionCode 为 6：Release 构建、50 项单元测试通过，Release Lint 为 0 错误、44 条警告。新增修改版稳定取码接口与独立的数字签到码开关，保留旧版手势映射；二维码、人脸和签到码校验方法增加 DEX 观察状态。新增功能尚未完成在线活动验证，具体使用方式及校验边界见 [签到校验适配](kb/SIGN_VERIFICATION.md)。历史实测范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
+`6.0.0-api102.6` 为预发布版本，versionCode 为 8。新增默认关闭的二维码诊断开关、教师二维码刷新观察和三套主题共用的研究记录弹窗，更新启动图标，并为 Debug 包增加独立包名与诊断 Provider。教师网页读取工具的用法见 [二维码 CLI](scripts/TEACHER_QR_CLI.md)。新增功能尚未完成在线活动验证，具体使用方式及校验边界见 [签到校验适配](kb/SIGN_VERIFICATION.md)。历史实测范围见 [随地大小签适配评估](kb/SIGNFAKER_ASSESSMENT.md)。
 
-APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包。Release 包名为 `com.fredoseep.chaoxinghook`，Debug 包名为 `com.fredoseep.chaoxinghook.debug`，两版可以并存，配置与诊断报告分别保存。Debug 版需在 Xposed 管理器中单独启用并选择作用域。
+APK 沿用本 fork 的独立签名，支持覆盖此前 API 102 发布版本。证书 SHA-256 为 `4e8966f3c5108586d49a21a6c72c9065f76c261e07603357deda9be4cfa760fa`。上游签名与本 fork 不同。Release 包名为 `com.fredoseep.chaoxinghook`，Debug 包名为 `com.fredoseep.chaoxinghook.debug`，两版可以并存，配置与诊断报告分别保存。Debug 版需在 Xposed 管理器中单独启用并选择作用域。
 
 构建需要 JDK 17+、Android SDK 37.0 和本机 `local.properties` 中的 `sdk.dir`。沿用原有 AGP、Kotlin 和 Gradle 版本；Gradle 9.5.0 改用官方源并校验 SHA-256。高德密钥仍由不入库的 `local.properties` 提供，缺少密钥时地图功能不可用。
 
@@ -14,11 +14,11 @@ APK 使用本 fork 的独立签名，不能直接覆盖上游签名的安装包�
 .\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
 ```
 
-Release 构建产物默认未签名。使用自己的持久签名密钥签名；本机发布密钥和密码保存在不入库的 `.signing/`，请备份该目录，后续升级必须复用同一密钥。
+Release 构建产物默认未签名。本机发布密钥和密码保存在不入库的 `.signing/`，请备份该目录，后续升级复用同一密钥。
 
 ```powershell
-apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.4.apk app/build/outputs/apk/release/app-release-unsigned.apk
-apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.4.apk
+apksigner sign --ks .signing/chaoxinghook-api102.jks --ks-key-alias chaoxinghook-api102 --ks-pass file:.signing/password.txt --out chaoxinghook-6.0.0-api102.6.apk app/build/outputs/apk/release/app-release-unsigned.apk
+apksigner verify --verbose --print-certs chaoxinghook-6.0.0-api102.6.apk
 ```
 
 普通布局容器不绑定点击操作；Material 3 的动作／地图入口和普通地图页操作通过按钮触发。Nuke 外层的果冻按压、MIUIX 原生点击涟漪按要求保留。
