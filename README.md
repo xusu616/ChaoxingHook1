@@ -8,7 +8,7 @@
 
 APK 沿用本 fork 的独立签名，支持覆盖此前 API 102 发布版本。证书 SHA-256 为 `4e8966f3c5108586d49a21a6c72c9065f76c261e07603357deda9be4cfa760fa`。上游签名与本 fork 不同。Release 包名为 `com.fredoseep.chaoxinghook`，Debug 包名为 `com.fredoseep.chaoxinghook.debug`，两版可以并存，配置与诊断报告分别保存。Debug 版需在 Xposed 管理器中单独启用并选择作用域。
 
-构建需要 JDK 17+、Android SDK 37.0 和本机 `local.properties` 中的 `sdk.dir`。沿用原有 AGP、Kotlin 和 Gradle 版本；Gradle 9.5.0 改用官方源并校验 SHA-256。高德密钥仍由不入库的 `local.properties` 提供，缺少密钥时地图功能不可用。
+构建需要 JDK 17+、Android SDK 37.0 和本机 `local.properties` 中的 `sdk.dir`
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
